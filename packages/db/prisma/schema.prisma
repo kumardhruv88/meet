@@ -83,6 +83,10 @@ model User {
   friendshipsLow  Friendship[]      @relation("FriendshipLow")
   friendshipsHigh Friendship[]      @relation("FriendshipHigh")
 
+  messages         Message[]
+  messageReactions MessageReaction[]
+  roomReadStates   RoomReadState[]
+
   @@index([isGuest, createdAt])
   @@map("users")
 }
@@ -143,6 +147,8 @@ model Room {
   members      RoomMember[]
   audit        AuditLog[]
   joinRequests RoomJoinRequest[]
+  messages     Message[]
+  readStates   RoomReadState[]
 
   @@index([ownerId, lastActiveAt(sort: Desc)])
   @@map("rooms")
@@ -214,4 +220,69 @@ model RoomJoinRequest {
   @@id([roomId, userId])
   @@index([userId])
   @@map("room_join_requests")
+}
+
+enum MessageKind {
+  text
+  system
+
+  @@map("message_kind")
+}
+
+/// Room chat (docs/09). Inserts are idempotent on (room_id, client_id); deletes are
+/// tombstones (body cleared, deleted_at set). Body length is CHECKed in SQL.
+model Message {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  roomId    String      @map("room_id") @db.Uuid
+  /// Null once the author's account is deleted ("Deleted user").
+  authorId  String?     @map("author_id") @db.Uuid
+  clientId  String      @map("client_id")
+  kind      MessageKind @default(text)
+  body      String
+  replyToId String?     @map("reply_to") @db.Uuid
+  spoiler   Boolean     @default(false)
+  /// Playback position when sent, for timestamp links.
+  mediaTs   Float?      @map("media_ts")
+  mediaId   String?     @map("media_id")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  editedAt  DateTime?   @map("edited_at") @db.Timestamptz(3)
+  deletedAt DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  room      Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author    User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  replyTo   Message?          @relation("Reply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   Message[]         @relation("Reply")
+  reactions MessageReaction[]
+
+  @@unique([roomId, clientId])
+  @@index([roomId, id(sort: Desc)])
+  @@map("messages")
+}
+
+model MessageReaction {
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  emoji     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId, emoji])
+  @@map("message_reactions")
+}
+
+/// Per user and room: the newest message they have read (unread = newer messages).
+model RoomReadState {
+  roomId     String   @map("room_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  lastReadId String   @map("last_read_id") @db.Uuid
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId])
+  @@map("room_read_states")
 }

@@ -10,6 +10,8 @@ export const ROOM_PERMISSIONS = {
   'member.mute': ['host', 'cohost'],
   'member.setRole': ['host'],
   'media.screenShare': ['host', 'cohost', 'member'],
+  /** Delete anyone's chat message (authors can always delete their own). */
+  'message.deleteAny': ['host', 'cohost'],
 } as const satisfies Record<string, readonly RoomRole[]>;
 
 export type RoomAction = keyof typeof ROOM_PERMISSIONS;

@@ -257,6 +257,73 @@ describe('realtime gateway', () => {
     expect(await a.closed).toBe(CLOSE.RATE_LIMITED);
   });
 
+  it('chat: idempotent send under retries, history, edit window, delete, reactions, read state', async () => {
+    const { host, viewer, slug, hostTicket, viewerTicket } = await joinRoom();
+    const a = client(hostTicket);
+    await a.next((m) => m.t === 'room.snapshot');
+    const b = client(viewerTicket);
+    await b.next((m) => m.t === 'room.snapshot');
+
+    // The same client id sent three times (reconnect retries) is stored once.
+    for (const id of ['s1', 's2', 's3'])
+      b.send({ t: 'chat.send', id, d: { clientId: 'msg-1', text: ' hello ' } });
+    await b.next((m) => m.t === 'ack' && m.d.id === 's3');
+    b.send({ t: 'chat.send', id: 's4', d: { clientId: 'msg-2', text: 'second', spoiler: true } });
+    await b.next((m) => m.t === 'ack' && m.d.id === 's4');
+    const first = await a.next((m) => m.t === 'chat.message');
+    expect(first).toMatchObject({ d: { text: 'hello', authorName: 'viewer', clientId: 'msg-1' } });
+    const firstId = first.t === 'chat.message' ? first.d.id : '';
+
+    const history = (await host.call('GET', `/v1/rooms/${slug}/messages?limit=10`)).json<{
+      messages: { text: string }[];
+      unread: { count: number };
+    }>();
+    expect(history.messages.map((m) => m.text)).toEqual(['hello', 'second']);
+    expect(history.unread.count).toBe(2);
+    expect((await viewer.call('GET', `/v1/rooms/${slug}/messages?limit=500`)).statusCode).toBe(400);
+
+    // Only the author edits, and only within 15 minutes.
+    a.send({ t: 'chat.edit', id: 'e1', d: { messageId: firstId, text: 'hijack' } });
+    expect(await a.next((m) => m.t === 'ack' && m.d.id === 'e1')).toMatchObject({
+      d: { ok: false, error: { code: 'FORBIDDEN' } },
+    });
+    b.send({ t: 'chat.edit', id: 'e2', d: { messageId: firstId, text: 'hello!' } });
+    await b.next((m) => m.t === 'ack' && m.d.id === 'e2');
+    expect(await a.next((m) => m.t === 'chat.updated')).toMatchObject({ d: { text: 'hello!' } });
+    await testDb.db.message.update({
+      where: { id: firstId },
+      data: { createdAt: new Date(Date.now() - 16 * 60 * 1000) },
+    });
+    b.send({ t: 'chat.edit', id: 'e3', d: { messageId: firstId, text: 'late' } });
+    expect(await b.next((m) => m.t === 'ack' && m.d.id === 'e3')).toMatchObject({
+      d: { ok: false, error: { code: 'CONFLICT' } },
+    });
+
+    a.send({ t: 'chat.react', id: 'r1', d: { messageId: firstId, emoji: '🔥', on: true } });
+    expect(await b.next((m) => m.t === 'chat.reactions')).toMatchObject({
+      d: { reactions: [{ emoji: '🔥', userIds: [host.user.id] }] },
+    });
+
+    b.send({ t: 'chat.typing', d: {} });
+    b.send({ t: 'chat.typing', d: {} });
+    const typing = await a.next((m) => m.t === 'chat.typing');
+    expect(typing.seq).toBeUndefined();
+
+    // Hosts may delete anyone's message; it becomes a tombstone.
+    a.send({ t: 'chat.delete', id: 'd1', d: { messageId: firstId } });
+    await b.next((m) => m.t === 'chat.deleted');
+    await host.call('PUT', `/v1/rooms/${slug}/read`, { messageId: firstId });
+    const after = (await host.call('GET', `/v1/rooms/${slug}/messages`)).json<{
+      messages: { deleted: boolean; text: string }[];
+      unread: { count: number };
+    }>();
+    expect(after.messages[0]).toMatchObject({ deleted: true, text: '' });
+    expect(after.unread.count).toBe(1);
+    expect(a.inbox.filter((m) => m.t === 'chat.typing')).toHaveLength(1);
+    a.socket.close();
+    b.socket.close();
+  });
+
   it('host-only rooms reject playback commands from members', async () => {
     const { host, slug, viewerTicket } = await joinRoom();
     await host.call('PATCH', `/v1/rooms/${slug}`, { settings: { hostOnlyControls: true } });

@@ -3,6 +3,10 @@ export type { RandomSource } from './ids.js';
 export { ERROR_CODES, FieldError, ProblemDetails, fieldErrors, problem } from './problem.js';
 export type { ErrorCode } from './problem.js';
 export {
+  CHAT_EDIT_WINDOW_MS,
+  CHAT_MAX_LENGTH,
+  ChatMessage,
+  ChatReactions,
   Envelope,
   PlaybackState,
   PlaybackStatus,
@@ -11,6 +15,7 @@ export {
   serverEvents,
 } from './events.js';
 export type {
+  ChatMessageWire,
   ClientEventType,
   ClientMessage,
   ClientPayload,

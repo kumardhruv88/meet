@@ -30,6 +30,8 @@ export interface RoomBus {
   currentSeq(roomId: string): Promise<number>;
   /** Assigns the next room seq, stores the event for resume and delivers it everywhere. */
   publish(roomId: string, event: Publishable): Promise<ServerMessage>;
+  /** Delivers an ephemeral event everywhere: no seq, not kept for resume (typing). */
+  broadcast(roomId: string, event: Publishable): Promise<void>;
   /** Events after `afterSeq`, or null if they are no longer all available. */
   replay(roomId: string, afterSeq: number): Promise<ServerMessage[] | null>;
   kick(roomId: string, userId: string): Promise<void>;
@@ -92,6 +94,10 @@ export function memoryRoomBus(now: () => number = Date.now): RoomBus {
       logs.set(roomId, log);
       emit({ kind: 'event', roomId, message });
       return Promise.resolve(message);
+    },
+    broadcast(roomId, event) {
+      emit({ kind: 'event', roomId, message: event as ServerMessage });
+      return Promise.resolve();
     },
     replay(roomId, afterSeq) {
       const current = seqs.get(roomId) ?? 0;

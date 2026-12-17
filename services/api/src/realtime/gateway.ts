@@ -12,6 +12,8 @@ import { decideCorrection, expectedPosition } from '@watchalong/sync-engine';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type {} from '@fastify/websocket';
 import type { WebSocket } from 'ws';
+import { ChatService } from '../chat/chat.service.js';
+import { ProblemException } from '../common/problem.filter.js';
 import type { KeyValueStore } from '../kv.js';
 import { can } from '../rooms/permissions.js';
 import { BUS, DB, KV } from '../tokens.js';
@@ -24,6 +26,10 @@ export const CLOSE = { INVALID_TICKET: 4001, REMOVED: 4003, RATE_LIMITED: 4008 }
 const HEARTBEAT_MS = 30_000;
 /** Per connection: at most 40 messages per 10 s (clock pings are ~1/s). */
 const RATE = { limit: 40, windowMs: 10_000 };
+/** Chat writes per connection: 10 per 10 s (docs/09 §3 flood protection). */
+const CHAT_RATE = { limit: 10, windowMs: 10_000 };
+/** Typing is broadcast at most this often per connection. */
+const TYPING_EVERY_MS = 2_000;
 
 interface Connection extends TicketClaims {
   id: string;
@@ -31,6 +37,9 @@ interface Connection extends TicketClaims {
   alive: boolean;
   windowStart: number;
   windowCount: number;
+  chatWindowStart: number;
+  chatCount: number;
+  lastTypingAt: number;
 }
 
 /**
@@ -49,6 +58,7 @@ export class RealtimeGateway implements OnModuleDestroy {
     @Inject(BUS) private readonly bus: RoomBus,
     @Inject(KV) private readonly kv: KeyValueStore,
     @Inject(DB) private readonly db: Db,
+    @Inject(ChatService) private readonly chat: ChatService,
   ) {
     this.unsubscribe = bus.onMessage((m) => {
       this.deliver(m);
@@ -119,6 +129,9 @@ export class RealtimeGateway implements OnModuleDestroy {
         alive: true,
         windowStart: Date.now(),
         windowCount: 0,
+        chatWindowStart: Date.now(),
+        chatCount: 0,
+        lastTypingAt: 0,
       };
       let local = this.rooms.get(conn.roomId);
       if (local === undefined) this.rooms.set(conn.roomId, (local = new Set()));
@@ -160,6 +173,10 @@ export class RealtimeGateway implements OnModuleDestroy {
     try {
       await this.handle(conn, decoded.message, now);
     } catch (error) {
+      if (error instanceof ProblemException) {
+        this.reply(conn, decoded.message.id, error.body);
+        return;
+      }
       this.logger.error({ err: error, t: decoded.message.t }, 'Realtime handler failed');
       this.reply(conn, decoded.message.id, problem('INTERNAL'));
     }
@@ -228,6 +245,32 @@ export class RealtimeGateway implements OnModuleDestroy {
         return;
       }
 
+      case 'chat.send':
+      case 'chat.edit':
+      case 'chat.delete':
+      case 'chat.react': {
+        if (!this.allowChat(conn, now)) {
+          this.reply(conn, msg.id, problem('RATE_LIMITED', { detail: 'Slow down a little.' }));
+          return;
+        }
+        const actor = { roomId: conn.roomId, userId: conn.userId };
+        if (msg.t === 'chat.send') await this.chat.send(actor, msg.d);
+        else if (msg.t === 'chat.edit') await this.chat.edit(actor, msg.d);
+        else if (msg.t === 'chat.delete') await this.chat.remove(actor, msg.d);
+        else await this.chat.react(actor, msg.d);
+        this.reply(conn, msg.id);
+        return;
+      }
+
+      case 'chat.typing':
+        if (now - conn.lastTypingAt < TYPING_EVERY_MS) return;
+        conn.lastTypingAt = now;
+        await this.bus.broadcast(conn.roomId, {
+          t: 'chat.typing',
+          d: { participantId: conn.userId, displayName: conn.displayName },
+        });
+        return;
+
       case 'resume': {
         const events = await this.bus.replay(conn.roomId, msg.d.lastSeq);
         if (events === null) await this.sendSnapshot(conn);
@@ -251,6 +294,14 @@ export class RealtimeGateway implements OnModuleDestroy {
       return problem('FORBIDDEN', { detail: 'Only hosts can control playback in this room.' });
     }
     return null;
+  }
+
+  private allowChat(conn: Connection, now: number): boolean {
+    if (now - conn.chatWindowStart > CHAT_RATE.windowMs) {
+      conn.chatWindowStart = now;
+      conn.chatCount = 0;
+    }
+    return ++conn.chatCount <= CHAT_RATE.limit;
   }
 
   private async sendSnapshot(conn: Connection): Promise<void> {

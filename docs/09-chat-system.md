@@ -21,6 +21,7 @@ sequenceDiagram
   Q->>PG: INSERT … ON CONFLICT (room_id, client_id) DO NOTHING
 ```
 
+- **As built (step 3.1): persist, then fan out.** The gateway inserts the message (idempotent on `(room_id, client_id)`) and then publishes `chat.message` as a sequenced room event. One indexed insert costs a few milliseconds, and nothing anyone has seen can be lost. A retried send returns the stored row and is published again; clients dedupe on the message id. The queue below is the plan if insert latency ever becomes the bottleneck.
 - **Fan-out first, persist right after.** The message reaches viewers in under 100 ms. Persistence is a durable queue (Redis Stream consumer group) with retries. If the write fails permanently, the message is marked `failed` and the sender can retry.
 - **Exactly-once display:** clients dedupe on `messageId` and `clientId`. Server inserts are idempotent on `(room_id, client_id)`.
 - **Ordering:** the room-level `seq` defines display order. Clients buffer out-of-order events for 300 ms, then request a gap fill.
@@ -43,7 +44,7 @@ sequenceDiagram
 | Polls                    | Message kind `poll`, voting via WS, live results                                                                                                               |
 | Edit / delete            | Edit window 15 min, "edited" label; delete → tombstone for everyone                                                                                            |
 | Typing                   | Throttled 3 s, aggregated ("Priya and 2 others are typing")                                                                                                    |
-| Read state               | Per-user `lastReadSeq` per room (not per message), so it scales                                                                                                |
+| Read state               | Per-user `last_read_id` per room (UUID v7 ids are time-ordered), so it scales; `PUT /v1/rooms/{slug}/read`, unread count comes with the first history page     |
 | Search                   | Postgres full-text (`tsvector`) at launch; Meilisearch when needed                                                                                             |
 | Chat overlay             | In focus mode, the last 5 messages float over video with transparency, then fade out                                                                           |
 | Link previews            | Server-side unfurl (OpenGraph) with SSRF protection: allowlist schemes, block private IPs, 2 s timeout                                                         |

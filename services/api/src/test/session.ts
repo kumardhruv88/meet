@@ -7,7 +7,11 @@ export async function actAs(app: NestFastifyApplication, db: Db, username: strin
   const user = await db.user.create({ data: { username, displayName: username, isGuest: guest } });
   const token = await app.get(AccessTokens).sign({ sub: user.id, guest });
   const fastify = app.getHttpAdapter().getInstance();
-  const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
+  const call = (
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE' | 'PUT',
+    url: string,
+    payload?: object,
+  ) =>
     fastify.inject({
       method,
       url,

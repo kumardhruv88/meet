@@ -85,6 +85,9 @@ export function redisRoomBus(redis: Redis, subscriber: Redis, prefix: string): R
       await fanOut({ kind: 'event', roomId, message });
       return message;
     },
+    async broadcast(roomId, event) {
+      await fanOut({ kind: 'event', roomId, message: event as ServerMessage });
+    },
     async replay(roomId, afterSeq) {
       const current = await bus.currentSeq(roomId);
       if (afterSeq > current) return null;

@@ -73,6 +73,8 @@ erDiagram
 
 ### messages (partitioned by month)
 
+> As built (step 3.1): a plain table with `(room_id, id desc)` and unique `(room_id, client_id)` indexes, plus `room_read_states(room_id, user_id, last_read_id)`. Monthly partitioning is added when volume needs it: the unique key must then include the partition key.
+
 | column                | type                                  | notes                                         |
 | --------------------- | ------------------------------------- | --------------------------------------------- |
 | id                    | uuid v7                               | sortable, also the cursor                     |

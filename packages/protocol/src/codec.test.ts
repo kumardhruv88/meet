@@ -145,6 +145,37 @@ describe('decodeServerMessage', () => {
   });
 });
 
+describe('chat events', () => {
+  const id = '0193f1a2-7b3c-7d4e-8f5a-1b2c3d4e5f60';
+  it('trims and defaults chat.send, and rejects empty or oversized text', () => {
+    const ok = decodeClientMessage(
+      frame({ t: 'chat.send', id: 'a', d: { clientId: 'c1', text: '  hi  ' } }),
+    );
+    expect(ok.ok && ok.message.t === 'chat.send' && ok.message.d).toEqual({
+      clientId: 'c1',
+      text: 'hi',
+      spoiler: false,
+    });
+    expect(
+      decodeClientMessage(frame({ t: 'chat.send', d: { clientId: 'c', text: '   ' } })).ok,
+    ).toBe(false);
+    expect(
+      decodeClientMessage(frame({ t: 'chat.send', d: { clientId: 'c', text: 'x'.repeat(4001) } }))
+        .ok,
+    ).toBe(false);
+  });
+
+  it('accepts emoji reactions only', () => {
+    const react = (emoji: string) =>
+      decodeClientMessage(frame({ t: 'chat.react', d: { messageId: id, emoji, on: true } })).ok;
+    expect(react('🔥')).toBe(true);
+    expect(react('👍🏽')).toBe(true);
+    expect(react('👨‍👩‍👧')).toBe(true);
+    expect(react('lol')).toBe(false);
+    expect(react('<b>')).toBe(false);
+  });
+});
+
 describe('encode', () => {
   it('round-trips client and server messages', () => {
     const msg: ClientMessage = { t: 'clock.ping', id: 'p1', d: { t0: 123 } };

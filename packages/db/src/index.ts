@@ -3,6 +3,8 @@ export type { CreateDbOptions, Db } from './client.js';
 export { isNotFound, isUniqueViolation, retryOnUniqueViolation } from './errors.js';
 export { AuditRepository } from './repositories/audit.js';
 export type { AuditAction, AuditData, AuditEntry, AuditJson } from './repositories/audit.js';
+export { MAX_PAGE, MessagesRepository } from './repositories/messages.js';
+export type { MessageRecord, NewMessage } from './repositories/messages.js';
 export { RoomsRepository } from './repositories/rooms.js';
 export type { NewRoom } from './repositories/rooms.js';
 export { SessionsRepository } from './repositories/sessions.js';
@@ -17,6 +19,9 @@ export type {
   AuthProvider,
   Friendship,
   FriendshipStatus,
+  Message,
+  MessageKind,
+  MessageReaction,
   RoomJoinRequest,
   Room,
   RoomAccess,
