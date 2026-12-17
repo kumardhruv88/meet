@@ -67,6 +67,7 @@ Framework: **NestJS 11 on Fastify**, Prisma ORM, zod for every input (shared fro
 | GET              | `/v1/rooms`                                       | My rooms                                                                              |
 | GET/PATCH/DELETE | `/v1/rooms/{slug}`                                | Details / settings / delete                                                           |
 | POST             | `/v1/rooms/{slug}/join`                           | → `{ livekit: {url, token}, ws: {url, ticket}, snapshot }` or `{ status: 'waiting' }` |
+| POST             | `/v1/rooms/{slug}/ticket`                         | → `{url, ticket}`: a fresh realtime ticket for a member who is reconnecting           |
 | POST             | `/v1/rooms/{slug}/lobby/{userId}/admit` · `/deny` | Host                                                                                  |
 | POST             | `/v1/rooms/{slug}/invites`                        | Invite users or create link                                                           |
 | PATCH            | `/v1/rooms/{slug}/members/{userId}`               | Change role                                                                           |
@@ -118,7 +119,7 @@ Framework: **NestJS 11 on Fastify**, Prisma ORM, zod for every input (shared fro
 
 ## 4. Realtime protocol (WebSocket)
 
-Endpoint: `wss://rt.watchalong.app/v1?ticket=…` (ticket is single-use, 60 s, from `/join`).
+Endpoint: `wss://rt.watchalong.app/v1?ticket=…` (ticket is single-use, 60 s, from `/join`; a reconnect takes a new one from `POST /v1/rooms/{slug}/ticket`).
 
 Envelope:
 
@@ -132,7 +133,9 @@ type Envelope<T> = {
 };
 ```
 
-Server **acks** every client command: `{t:'ack', id, ok, error?}`. On reconnect the client sends `resume {lastSeq}`; the server replays from the Redis Stream (last 500 events / 10 min) or sends a fresh snapshot.
+Server **acks** every client command: `{t:'ack', id, ok, error?}`. Every connection starts with a `room.snapshot` carrying the room's current `seq`. On reconnect the client applies it and, if it missed events, sends `resume {lastSeq}`; the server replays from the Redis Stream (last 500 events / 10 min) or sends a fresh snapshot. The client also sends `resume` when a gap in `seq` does not fill within a second.
+
+Web client (`apps/web/src/realtime`): `RealtimeClient` reconnects with capped, jittered exponential backoff (0.5 s → 15 s, immediately on `online`), never after close code 4003 (removed) or a 401/403/404 from the ticket endpoint; delivers sequenced events exactly once and in order; resolves commands on their ack; keeps up to 30 commands for 30 s while offline and re-sends unacked commands with the same id after a reconnect (at-least-once); and treats 15 s of silence as a dead connection (pings every 5 s double as clock-sync samples). Events feed the Zustand room and sync stores through one dispatcher whose handlers are idempotent.
 
 ### Client → Server
 
@@ -157,7 +160,7 @@ Server **acks** every client command: `{t:'ack', id, ok, error?}`. On reconnect 
 
 | Event                                                                               | Payload                                                 |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `snapshot`                                                                          | full room state                                         |
+| `room.snapshot`                                                                     | full room state, `seq`, `lobbyPending`                  |
 | `clock.pong`                                                                        | `{t0, ts}`                                              |
 | `presence.join` / `presence.leave` / `presence.update`                              |                                                         |
 | `sync.state`                                                                        | `PlaybackState` (doc 05 §6.2)                           |
@@ -167,7 +170,7 @@ Server **acks** every client command: `{t:'ack', id, ok, error?}`. On reconnect 
 | `reaction.burst`                                                                    |                                                         |
 | `game.state` (public) / `game.private` (to one user: your hand) / `game.event`      |                                                         |
 | `room.updated` / `room.roleChanged` / `room.kicked` / `room.ended`                  |                                                         |
-| `lobby.request` (hosts only)                                                        |                                                         |
+| `room.lobby`                                                                        | `{pending}`: moderators then fetch who over REST        |
 | `live.status`                                                                       | streaming egress state                                  |
 | `error`                                                                             | Problem Details                                         |
 

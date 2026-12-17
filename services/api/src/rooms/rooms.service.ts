@@ -169,11 +169,12 @@ export class RoomsService {
       if (count >= (settingsOf(room).maxParticipants ?? DEFAULT_MAX_PARTICIPANTS))
         fail('ROOM_FULL');
       if (room.access === 'knock') {
-        await this.db.roomJoinRequest.upsert({
-          where: { roomId_userId: { roomId: room.id, userId } },
-          create: { roomId: room.id, userId },
-          update: {},
+        // The waiting screen polls join: only a new knock is news for the hosts.
+        const knocked = await this.db.roomJoinRequest.createMany({
+          data: [{ roomId: room.id, userId }],
+          skipDuplicates: true,
         });
+        if (knocked.count > 0) await this.publishLobby(room.id);
         return { status: 'waiting', room: view(room, null) };
       }
       current = await this.rooms.join(room.id, userId, user.isGuest ? 'guest' : 'member');
@@ -189,13 +190,29 @@ export class RoomsService {
       role: current.role,
       guestsCanShare: settingsOf(room).guestsCanShare ?? false,
     });
-    const ticket = await issueTicket(this.kv, {
-      userId,
-      roomId: room.id,
-      displayName: user.displayName,
-    });
-    const wsUrl = `${this.env.API_URL.replace(/^http/, 'ws')}/v1/ws`;
-    return { status: 'joined', room: view(room, current), livekit, ws: { url: wsUrl, ticket } };
+    const ws = await this.wsTicket(room.id, userId, user.displayName);
+    return { status: 'joined', room: view(room, current), livekit, ws };
+  }
+
+  /**
+   * A fresh single-use WebSocket ticket for someone already in the room, so the
+   * realtime client can reconnect without joining (and minting media tokens) again.
+   */
+  async ticket(slug: string, userId: string): Promise<{ url: string; ticket: string }> {
+    const { room, member } = await this.load(slug, userId);
+    if (member === null) fail('FORBIDDEN', 'Join the room first.');
+    if (member.banned) fail('FORBIDDEN', 'You were removed from this room.');
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    return this.wsTicket(room.id, userId, user.displayName);
+  }
+
+  private async wsTicket(
+    roomId: string,
+    userId: string,
+    displayName: string,
+  ): Promise<{ url: string; ticket: string }> {
+    const ticket = await issueTicket(this.kv, { userId, roomId, displayName });
+    return { url: `${this.env.API_URL.replace(/^http/, 'ws')}/v1/ws`, ticket };
   }
 
   async members(slug: string, userId: string): Promise<MemberView[]> {
@@ -236,6 +253,13 @@ export class RoomsService {
       const target = await this.db.user.findUniqueOrThrow({ where: { id: targetId } });
       await this.rooms.join(room.id, targetId, target.isGuest ? 'guest' : 'member');
     }
+    await this.publishLobby(room.id);
+  }
+
+  /** Tells everyone in the room how many people are waiting; moderators fetch who. */
+  private async publishLobby(roomId: string): Promise<void> {
+    const pending = await this.db.roomJoinRequest.count({ where: { roomId } });
+    await this.bus.publish(roomId, { t: 'room.lobby', d: { pending } });
   }
 
   async setRole(

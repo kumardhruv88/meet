@@ -141,6 +141,122 @@ describe('realtime gateway', () => {
     expect(await b.closed).toBe(CLOSE.REMOVED);
   });
 
+  it('members reconnect with a fresh ticket and resume; strangers and kicked members cannot', async () => {
+    const { host, viewer, slug, hostTicket } = await joinRoom();
+    const a = client(hostTicket);
+    const first = await a.next((m) => m.t === 'room.snapshot');
+    const lastSeq = first.t === 'room.snapshot' ? first.d.seq : -1;
+    a.socket.close();
+    await a.closed;
+
+    // Something happens while the host is away.
+    const b = client(
+      (await viewer.call('POST', `/v1/rooms/${slug}/ticket`)).json<{ ticket: string }>().ticket,
+    );
+    await b.next((m) => m.t === 'room.snapshot');
+    b.send({ t: 'sync.cmd', id: 'l', d: { op: 'load', mediaId: 'yt:dQw4w9WgXcQ' } });
+    await b.next((m) => m.t === 'ack' && m.d.id === 'l');
+
+    const fresh = await host.call('POST', `/v1/rooms/${slug}/ticket`);
+    expect(fresh.statusCode).toBe(200);
+    expect(fresh.json<{ url: string }>().url).toMatch(/^ws.*\/v1\/ws$/);
+    const again = client(fresh.json<{ ticket: string }>().ticket);
+    await again.next((m) => m.t === 'room.snapshot');
+    again.send({ t: 'resume', id: 'r', d: { lastSeq } });
+    await again.next((m) => m.t === 'ack' && m.d.id === 'r');
+    expect(again.inbox.some((m) => m.t === 'sync.state' && (m.seq ?? 0) > lastSeq)).toBe(true);
+    again.socket.close();
+
+    const stranger = await actAs(app, testDb.db, 'stranger');
+    expect((await stranger.call('POST', `/v1/rooms/${slug}/ticket`)).statusCode).toBe(403);
+    await host.call('POST', `/v1/rooms/${slug}/members/${viewer.user.id}/ban`);
+    expect((await viewer.call('POST', `/v1/rooms/${slug}/ticket`)).statusCode).toBe(403);
+    b.socket.close();
+  });
+
+  it('pushes lobby changes so hosts do not have to poll', async () => {
+    const host = await actAs(app, testDb.db, 'host');
+    const knocker = await actAs(app, testDb.db, 'knocker');
+    const { slug } = (await host.call('POST', '/v1/rooms', { name: 'R', access: 'knock' })).json<{
+      slug: string;
+    }>();
+    const a = client(
+      (await host.call('POST', `/v1/rooms/${slug}/join`)).json<{ ws: { ticket: string } }>().ws
+        .ticket,
+    );
+    expect(await a.next((m) => m.t === 'room.snapshot')).toMatchObject({
+      d: { lobbyPending: 0 },
+    });
+
+    // The waiting screen keeps polling join; only the first knock is announced.
+    await knocker.call('POST', `/v1/rooms/${slug}/join`);
+    await knocker.call('POST', `/v1/rooms/${slug}/join`);
+    expect(await a.next((m) => m.t === 'room.lobby')).toMatchObject({ d: { pending: 1 } });
+
+    await host.call('POST', `/v1/rooms/${slug}/requests/${knocker.user.id}/admit`);
+    await a.next((m) => m.t === 'room.lobby' && m.d.pending === 0);
+    expect(a.inbox.filter((m) => m.t === 'room.lobby')).toHaveLength(2);
+    a.socket.close();
+  });
+
+  it('presence status is broadcast and acked; bad frames without an id get an error', async () => {
+    const { hostTicket, viewerTicket, viewer } = await joinRoom();
+    const a = client(hostTicket);
+    await a.next((m) => m.t === 'room.snapshot');
+    const b = client(viewerTicket);
+    await b.next((m) => m.t === 'room.snapshot');
+    b.send({ t: 'presence.update', id: 'p', d: { status: 'away' } });
+    expect(await b.next((m) => m.t === 'ack' && m.d.id === 'p')).toMatchObject({ d: { ok: true } });
+    expect(
+      await a.next((m) => m.t === 'presence.update' && m.d.participantId === viewer.user.id),
+    ).toMatchObject({ d: { status: 'away' } });
+
+    b.socket.send('{nope');
+    expect(await b.next((m) => m.t === 'error')).toMatchObject({ d: { code: 'BAD_MESSAGE' } });
+
+    // A resume from a seq the server never reached falls back to a snapshot.
+    b.send({ t: 'resume', id: 'r', d: { lastSeq: 10_000 } });
+    await b.next((m) => m.t === 'ack' && m.d.id === 'r');
+    expect(b.inbox.filter((m) => m.t === 'room.snapshot')).toHaveLength(2);
+    a.socket.close();
+    b.socket.close();
+  });
+
+  it('corrects drift only while playing the same media', async () => {
+    const { hostTicket } = await joinRoom();
+    const a = client(hostTicket);
+    await a.next((m) => m.t === 'room.snapshot');
+    const report = (position: number, extra: object = {}) => {
+      a.send({
+        t: 'sync.report',
+        d: { mediaId: 'yt:dQw4w9WgXcQ', position, rate: 1, buffering: false, ...extra },
+      });
+    };
+    a.send({ t: 'sync.cmd', id: 'l', d: { op: 'load', mediaId: 'yt:dQw4w9WgXcQ' } });
+    await a.next((m) => m.t === 'ack' && m.d.id === 'l');
+    report(500); // paused: nothing to correct
+    a.send({ t: 'sync.cmd', id: 'p', d: { op: 'play', position: 100 } });
+    await a.next((m) => m.t === 'ack' && m.d.id === 'p');
+    report(500, { adPlaying: true }); // ads are never corrected
+    report(100.4); // a little behind: nudge the rate
+    expect(await a.next((m) => m.t === 'sync.correct')).toMatchObject({ d: { kind: 'rate' } });
+    report(500); // far off: seek
+    expect(await a.next((m) => m.t === 'sync.correct' && m.d.kind === 'seek')).toMatchObject({
+      d: { kind: 'seek' },
+    });
+    expect(a.inbox.filter((m) => m.t === 'sync.correct')).toHaveLength(2);
+    a.socket.close();
+  });
+
+  it('closes a connection that floods the server', async () => {
+    const { hostTicket } = await joinRoom();
+    const a = client(hostTicket);
+    await a.next((m) => m.t === 'room.snapshot');
+    for (let i = 0; i < 45; i++) a.send({ t: 'clock.ping', d: { t0: i } });
+    expect(await a.next((m) => m.t === 'error')).toMatchObject({ d: { code: 'RATE_LIMITED' } });
+    expect(await a.closed).toBe(CLOSE.RATE_LIMITED);
+  });
+
   it('host-only rooms reject playback commands from members', async () => {
     const { host, slug, viewerTicket } = await joinRoom();
     await host.call('PATCH', `/v1/rooms/${slug}`, { settings: { hostOnlyControls: true } });

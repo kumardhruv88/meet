@@ -27,6 +27,8 @@ import type { PublicUser } from '../../lib/api';
 import { canModerate, formatDuration, isRole, type Role } from '../../lib/call';
 import type { DevicePrefs } from '../../lib/devices';
 import { useSession } from '../../lib/session';
+import type { Ticket } from '../../realtime/client';
+import { RealtimeProvider, useRoomState } from '../../realtime/provider';
 import type { JoinedRoom } from '../prejoin/prejoin';
 import { ControlBar } from './control-bar';
 import { PeoplePanel } from './people-panel';
@@ -57,7 +59,13 @@ export function CallRoom({
   onRejoin: () => void;
 }) {
   const t = useTranslations('call');
+  const { request } = useSession();
   const [ending, setEnding] = useState<Ending | null>(null);
+  const slug = join.room.slug;
+  const getTicket = useCallback(
+    () => request<Ticket>(`/v1/rooms/${slug}/ticket`, { method: 'POST' }),
+    [request, slug],
+  );
 
   // Created once per join: LiveKitRoom reconnects if this object changes.
   const options = useMemo<RoomOptions>(
@@ -117,25 +125,25 @@ export function CallRoom({
   }
 
   return (
-    <LiveKitRoom
-      serverUrl={join.livekit.url}
-      token={join.livekit.token}
-      connect
-      audio={prefs.micOn}
-      video={prefs.camOn}
-      options={options}
-      onDisconnected={(reason) => {
-        setEnding(endingFor(reason));
-      }}
-      className="flex h-[calc(100dvh-4rem)] min-h-[32rem] flex-col"
-    >
-      <CallLayout join={join} />
-      <RoomAudioRenderer />
-    </LiveKitRoom>
+    <RealtimeProvider initialTicket={join.ws} getTicket={getTicket}>
+      <LiveKitRoom
+        serverUrl={join.livekit.url}
+        token={join.livekit.token}
+        connect
+        audio={prefs.micOn}
+        video={prefs.camOn}
+        options={options}
+        onDisconnected={(reason) => {
+          setEnding(endingFor(reason));
+        }}
+        className="flex h-[calc(100dvh-4rem)] min-h-[32rem] flex-col"
+      >
+        <CallLayout join={join} />
+        <RoomAudioRenderer />
+      </LiveKitRoom>
+    </RealtimeProvider>
   );
 }
-
-const LOBBY_POLL_MS = 4000;
 
 function CallLayout({ join }: { join: JoinedRoom }) {
   const t = useTranslations('call');
@@ -153,6 +161,18 @@ function CallLayout({ join }: { join: JoinedRoom }) {
   const [deviceError, setDeviceError] = useState(false);
   const [startedAt] = useState(() => Date.now());
   const [now, setNow] = useState(startedAt);
+  const lobbyPending = useRoomState((s) => s.lobbyPending);
+  const realtime = useRoomState((s) => s.connection);
+  const presence = useRoomState((s) => s.participants);
+  const away = useMemo(
+    () =>
+      new Set(
+        Object.entries(presence)
+          .filter(([, p]) => p.status === 'away')
+          .map(([id]) => id),
+      ),
+    [presence],
+  );
 
   const myRole: Role = isRole(join.room.myRole) ? join.room.myRole : 'guest';
   const slug = join.room.slug;
@@ -185,19 +205,16 @@ function CallLayout({ join }: { join: JoinedRoom }) {
     };
   }, [lowData, room]);
 
-  // Hosts see people knocking (a realtime push replaces this poll in step 2.7).
+  // Hosts see people knocking: the room channel announces every lobby change, and a
+  // reconnect brings a fresh count, so the list is fetched only when it can differ.
+  const realtimeOpen = realtime.status === 'open';
   const loadLobby = useCallback(() => {
     if (!moderator) return;
     request<PublicUser[]>(`/v1/rooms/${slug}/requests`).then(setLobby, () => undefined);
   }, [moderator, request, slug]);
   useEffect(() => {
-    if (!moderator) return;
-    loadLobby();
-    const id = setInterval(loadLobby, LOBBY_POLL_MS);
-    return () => {
-      clearInterval(id);
-    };
-  }, [moderator, loadLobby]);
+    if (moderator && realtimeOpen) loadLobby();
+  }, [moderator, realtimeOpen, lobbyPending, loadLobby]);
 
   const inCall = useMemo(() => new Set(participants.map((p) => p.identity)), [participants]);
   const leave = useCallback(() => {
@@ -244,7 +261,10 @@ function CallLayout({ join }: { join: JoinedRoom }) {
         </span>
       </div>
 
-      {state === ConnectionState.Reconnecting || state === ConnectionState.SignalReconnecting ? (
+      {state === ConnectionState.Reconnecting ||
+      state === ConnectionState.SignalReconnecting ||
+      // A single quick retry of the room channel is not worth a banner.
+      (realtime.status === 'reconnecting' && realtime.attempt >= 2) ? (
         <p
           role="status"
           className="mb-3 rounded-[10px] border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100"
@@ -281,6 +301,7 @@ function CallLayout({ join }: { join: JoinedRoom }) {
               myId={session.user.id}
               myRole={myRole}
               inCall={inCall}
+              away={away}
               lobby={lobby}
               onLobbyChange={loadLobby}
               locked={locked}

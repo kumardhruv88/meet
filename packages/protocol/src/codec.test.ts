@@ -125,6 +125,17 @@ describe('decodeServerMessage', () => {
     expect(decodeServerMessage(frame({ t: 'ack', d: ack })).ok).toBe(true);
   });
 
+  it('defaults the lobby count of an older snapshot and validates lobby updates', () => {
+    const snap = decodeServerMessage(
+      frame({ t: 'room.snapshot', d: { seq: 3, playback: null, participants: [] } }),
+    );
+    expect(snap.ok && snap.message.t === 'room.snapshot' && snap.message.d.lobbyPending).toBe(0);
+    expect(decodeServerMessage(frame({ t: 'room.lobby', seq: 4, d: { pending: 2 } })).ok).toBe(
+      true,
+    );
+    expect(decodeServerMessage(frame({ t: 'room.lobby', d: { pending: -1 } })).ok).toBe(false);
+  });
+
   it('rejects a rate correction longer than 30 s', () => {
     expect(
       decodeServerMessage(

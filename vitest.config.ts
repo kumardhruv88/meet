@@ -26,7 +26,19 @@ export default defineConfig({
         'packages/db/src/client.ts',
       ],
       reporter: ['text', 'html', 'lcov'],
-      thresholds: { lines: 90, functions: 90, branches: 85, statements: 90 },
+      // Per area (docs/14 §1). Packages and services hold the original bar; web logic
+      // (api client, session, stores, realtime) has the component-layer bar. Web UI
+      // components (media, layout) are proven by the Playwright journeys instead.
+      thresholds: {
+        'packages/*/src/**': { lines: 90, functions: 90, branches: 85, statements: 90 },
+        'services/*/src/**': { lines: 90, functions: 90, branches: 85, statements: 90 },
+        'apps/web/src/{lib,realtime}/**': {
+          lines: 75,
+          functions: 75,
+          branches: 75,
+          statements: 75,
+        },
+      },
     },
   },
 });

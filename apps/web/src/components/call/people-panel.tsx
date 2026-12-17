@@ -19,6 +19,7 @@ export function PeoplePanel({
   myId,
   myRole,
   inCall,
+  away,
   lobby,
   onLobbyChange,
   locked,
@@ -29,6 +30,8 @@ export function PeoplePanel({
   myId: string;
   myRole: Role;
   inCall: ReadonlySet<string>;
+  /** People whose tab is hidden (from realtime presence). */
+  away: ReadonlySet<string>;
   lobby: PublicUser[];
   onLobbyChange: () => void;
   locked: boolean;
@@ -196,6 +199,7 @@ export function PeoplePanel({
               me={member.id === myId}
               myRole={myRole}
               inCall={inCall.has(member.id)}
+              away={away.has(member.id)}
               busy={busy}
               act={act}
               slug={slug}
@@ -212,6 +216,7 @@ function MemberRow({
   me,
   myRole,
   inCall,
+  away,
   busy,
   act,
   slug,
@@ -220,6 +225,7 @@ function MemberRow({
   me: boolean;
   myRole: Role;
   inCall: boolean;
+  away: boolean;
   busy: boolean;
   act: (path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) => void;
   slug: string;
@@ -257,6 +263,7 @@ function MemberRow({
           </p>
           <p className="text-[12px] text-fg-3">
             {t(`role_${member.role}`)} · {inCall ? t('inCall') : t('notInCall')}
+            {inCall && away ? ` · ${t('away')}` : ''}
           </p>
         </div>
         {canAct ? (

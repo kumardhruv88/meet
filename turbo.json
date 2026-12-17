@@ -16,7 +16,7 @@
       "dependsOn": ["^build", "generate"]
     },
     "generate": {
-      "outputs": ["src/generated/**"]
+      "outputs": ["src/generated/**", ".next/types/**", "next-env.d.ts"]
     },
     "dev": {
       "dependsOn": ["^build", "generate"],

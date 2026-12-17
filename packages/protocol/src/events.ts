@@ -83,7 +83,11 @@ export const serverEvents = {
         }),
       )
       .max(100),
+    /** People waiting in the lobby (moderators fetch who they are over REST). */
+    lobbyPending: z.number().int().min(0).default(0),
   }),
+  /** The lobby changed: someone knocked, or a moderator admitted or denied someone. */
+  'room.lobby': z.object({ pending: z.number().int().min(0) }),
   'sync.correct': z.union([
     z.object({ kind: z.literal('rate'), rate: Rate, durationMs: Millis.max(30_000) }),
     z.object({ kind: z.literal('seek'), position: Position }),

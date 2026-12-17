@@ -254,14 +254,15 @@ export class RealtimeGateway implements OnModuleDestroy {
   }
 
   private async sendSnapshot(conn: Connection): Promise<void> {
-    const [seq, playback, participants] = await Promise.all([
+    const [seq, playback, participants, lobbyPending] = await Promise.all([
       this.bus.currentSeq(conn.roomId),
       this.bus.getPlayback(conn.roomId),
       this.bus.participants(conn.roomId),
+      this.db.roomJoinRequest.count({ where: { roomId: conn.roomId } }),
     ]);
     this.send(conn, {
       t: 'room.snapshot',
-      d: { seq, playback, participants: participants.slice(0, 100) },
+      d: { seq, playback, participants: participants.slice(0, 100), lobbyPending },
     });
   }
 

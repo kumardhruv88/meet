@@ -293,6 +293,7 @@
     "close": "Close",
     "inCall": "In the call",
     "notInCall": "Not in the call",
+    "away": "Away",
     "lobby": "Waiting to join",
     "admit": "Admit",
     "deny": "Deny",

@@ -21,9 +21,10 @@ export class SessionsRepository {
   constructor(private readonly db: Db) {}
 
   /** Starts a new refresh-token family (a fresh sign-in). */
-  create(input: NewSession): Promise<Session> {
+  create(input: NewSession, now = new Date()): Promise<Session> {
     return this.db.session.create({
       data: {
+        createdAt: now,
         userId: input.userId,
         familyId: randomUUID(),
         refreshHash: input.refreshHash,

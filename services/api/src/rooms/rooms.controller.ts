@@ -71,6 +71,14 @@ export class RoomsController {
     return this.rooms.join(slug, user.sub);
   }
 
+  /** A new realtime ticket for a member who is reconnecting (tickets are single-use, 60 s). */
+  @Post(':slug/ticket')
+  @HttpCode(200)
+  @RateLimit({ scope: 'rooms.ticket', limit: 30, windowSeconds: 60, by: 'user' })
+  ticket(@CurrentUser() user: AccessClaims, @Param('slug', slugPipe) slug: string) {
+    return this.rooms.ticket(slug, user.sub);
+  }
+
   @Get(':slug/members')
   members(@CurrentUser() user: AccessClaims, @Param('slug', slugPipe) slug: string) {
     return this.rooms.members(slug, user.sub);

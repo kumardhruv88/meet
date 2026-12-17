@@ -24,12 +24,15 @@ beforeEach(async () => {
 });
 
 async function start(hash = 'h0') {
-  return sessions.create({
-    userId: user.id,
-    refreshHash: hash,
-    expiresAt: later(HOUR),
-    userAgent: 'UA',
-  });
+  return sessions.create(
+    {
+      userId: user.id,
+      refreshHash: hash,
+      expiresAt: later(HOUR),
+      userAgent: 'UA',
+    },
+    now,
+  );
 }
 
 describe('SessionsRepository', () => {
