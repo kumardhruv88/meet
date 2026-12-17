@@ -13,13 +13,15 @@ import type { ReadinessCheck } from './health/readiness.js';
 import type { KeyValueStore } from './kv.js';
 import { loggerOptions } from './logger.js';
 import type { Mailer } from './mailer.js';
-import { ENV, FETCH, KV, MAILER, READINESS_CHECKS } from './tokens.js';
+import type { RoomBus } from './realtime/room-bus.js';
+import { BUS, ENV, FETCH, KV, MAILER, READINESS_CHECKS } from './tokens.js';
 
 export interface AppModuleOptions {
   env: Env;
   db: Db;
   kv: KeyValueStore;
   mailer: Mailer;
+  bus: RoomBus;
   /** Outbound HTTP (OAuth); defaults to global fetch. */
   fetch?: FetchFn;
   readinessChecks: readonly ReadinessCheck[];
@@ -36,6 +38,7 @@ class CoreModule {
       { provide: ENV, useValue: options.env },
       { provide: KV, useValue: options.kv },
       { provide: MAILER, useValue: options.mailer },
+      { provide: BUS, useValue: options.bus },
       { provide: FETCH, useValue: options.fetch ?? globalThis.fetch },
     ];
     return { module: CoreModule, providers, exports: providers.map((p) => p.provide) };

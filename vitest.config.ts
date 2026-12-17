@@ -18,6 +18,11 @@ export default defineConfig({
         '**/src/generated/**',
         '**/seed.ts',
         'packages/db/src/testing.ts',
+        // Adapters to real services (Redis, SMTP, Postgres pool): smoke-tested against
+        // the live services; their logic is covered through the in-memory versions.
+        '**/redis-*.ts',
+        '**/mailer.ts',
+        'packages/db/src/client.ts',
       ],
       reporter: ['text', 'html', 'lcov'],
       thresholds: { lines: 90, functions: 90, branches: 85, statements: 90 },

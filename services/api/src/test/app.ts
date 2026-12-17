@@ -19,6 +19,7 @@ import { ProblemException } from '../common/problem.filter.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { createApp } from '../create-app.js';
 import { memoryStore, type KeyValueStore } from '../kv.js';
+import { memoryRoomBus, type RoomBus } from '../realtime/room-bus.js';
 import type { Mail, Mailer } from '../mailer.js';
 import type { FetchFn } from '../auth/oauth.js';
 import type { ReadinessCheck } from '../health/readiness.js';
@@ -84,6 +85,7 @@ export interface TestDeps {
   kv?: KeyValueStore;
   mailer?: Mailer;
   fetch?: FetchFn;
+  bus?: RoomBus;
 }
 
 export function createTestApp(
@@ -97,6 +99,7 @@ export function createTestApp(
     db,
     kv: deps.kv ?? memoryStore(),
     mailer: deps.mailer ?? new FakeMailer(),
+    bus: deps.bus ?? memoryRoomBus(),
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
     readinessChecks,
     imports: [ProbeModule],

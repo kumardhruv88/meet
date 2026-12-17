@@ -10,13 +10,18 @@ import {
 import { z } from 'zod';
 import { publicUser, type PublicUser } from '../auth/auth.service.js';
 import { fail } from '../common/http.js';
-import { DB, ENV } from '../tokens.js';
+import type { KeyValueStore } from '../kv.js';
+import type { RoomBus } from '../realtime/room-bus.js';
+import { issueTicket } from '../realtime/tickets.js';
+import { BUS, DB, ENV, KV } from '../tokens.js';
 import { liveKitToken, type LiveKitJoin } from './livekit.js';
 import { can, outranks, type RoomAction } from './permissions.js';
 
 export const RoomSettings = z
   .object({
     guestsCanShare: z.boolean(),
+    /** Only host/cohost may play, pause, seek or load. */
+    hostOnlyControls: z.boolean(),
     pauseOnBuffer: z.boolean(),
     slowModeSeconds: z.number().int().min(0).max(300),
     maxParticipants: z.number().int().min(2).max(50),
@@ -60,7 +65,7 @@ export interface RoomView {
 }
 
 export type JoinResult =
-  | { status: 'joined'; room: RoomView; livekit: LiveKitJoin }
+  | { status: 'joined'; room: RoomView; livekit: LiveKitJoin; ws: { url: string; ticket: string } }
   | { status: 'waiting'; room: RoomView };
 
 export interface MemberView extends PublicUser {
@@ -89,6 +94,8 @@ export class RoomsService {
     @Inject(ENV) private readonly env: Env,
     @Inject(DB) private readonly db: Db,
     @Inject(RoomsRepository) private readonly rooms: RoomsRepository,
+    @Inject(KV) private readonly kv: KeyValueStore,
+    @Inject(BUS) private readonly bus: RoomBus,
   ) {}
 
   async create(userId: string, guest: boolean, input: CreateRoom): Promise<RoomView> {
@@ -180,7 +187,13 @@ export class RoomsService {
       role: current.role,
       guestsCanShare: settingsOf(room).guestsCanShare ?? false,
     });
-    return { status: 'joined', room: view(room, current), livekit };
+    const ticket = await issueTicket(this.kv, {
+      userId,
+      roomId: room.id,
+      displayName: user.displayName,
+    });
+    const wsUrl = `${this.env.API_URL.replace(/^http/, 'ws')}/v1/ws`;
+    return { status: 'joined', room: view(room, current), livekit, ws: { url: wsUrl, ticket } };
   }
 
   async members(slug: string, userId: string): Promise<MemberView[]> {
@@ -249,6 +262,8 @@ export class RoomsService {
         where: { roomId_userId: { roomId: room.id, userId: targetId } },
       });
     }
+    // Close their live connections now (after a kick they may rejoin).
+    await this.bus.kick(room.id, targetId);
   }
 
   async unban(slug: string, actorId: string, targetId: string): Promise<void> {

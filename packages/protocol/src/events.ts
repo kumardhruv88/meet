@@ -69,6 +69,21 @@ export const serverEvents = {
   'presence.leave': z.object({ participantId: ParticipantId }),
   'presence.update': z.object({ participantId: ParticipantId, status: z.enum(['active', 'away']) }),
   'sync.state': PlaybackState,
+  /** Full room state: sent on connect, and on resume when the gap is too old to replay. */
+  'room.snapshot': z.object({
+    /** Latest room event sequence; send it back in `resume` after a reconnect. */
+    seq: z.number().int().min(0),
+    playback: PlaybackState.nullable(),
+    participants: z
+      .array(
+        z.object({
+          participantId: ParticipantId,
+          displayName: z.string().min(1).max(50),
+          status: z.enum(['active', 'away']),
+        }),
+      )
+      .max(100),
+  }),
   'sync.correct': z.union([
     z.object({ kind: z.literal('rate'), rate: Rate, durationMs: Millis.max(30_000) }),
     z.object({ kind: z.literal('seek'), position: Position }),

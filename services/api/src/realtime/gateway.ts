@@ -1,0 +1,320 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+import type { Db } from '@watchalong/db';
+import {
+  decodeClientMessage,
+  problem,
+  type ClientMessage,
+  type ProblemDetails,
+  type ServerMessage,
+} from '@watchalong/protocol';
+import { decideCorrection, expectedPosition } from '@watchalong/sync-engine';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type {} from '@fastify/websocket';
+import type { WebSocket } from 'ws';
+import type { KeyValueStore } from '../kv.js';
+import { can } from '../rooms/permissions.js';
+import { BUS, DB, KV } from '../tokens.js';
+import { reducePlayback } from './reducer.js';
+import type { BusMessage, RoomBus } from './room-bus.js';
+import { consumeTicket, type TicketClaims } from './tickets.js';
+
+export const WS_PATH = '/v1/ws';
+export const CLOSE = { INVALID_TICKET: 4001, REMOVED: 4003, RATE_LIMITED: 4008 } as const;
+const HEARTBEAT_MS = 30_000;
+/** Per connection: at most 40 messages per 10 s (clock pings are ~1/s). */
+const RATE = { limit: 40, windowMs: 10_000 };
+
+interface Connection extends TicketClaims {
+  id: string;
+  socket: WebSocket;
+  alive: boolean;
+  windowStart: number;
+  windowCount: number;
+}
+
+/**
+ * WebSocket gateway: authenticates with a ticket, keeps presence, applies
+ * playback commands through the room bus (serialized per room) and fans out
+ * sequenced events to this instance's sockets.
+ */
+@Injectable()
+export class RealtimeGateway implements OnModuleDestroy {
+  private readonly logger = new Logger('Realtime');
+  private readonly rooms = new Map<string, Set<Connection>>();
+  private readonly unsubscribe: () => void;
+  private heartbeat: NodeJS.Timeout | undefined;
+
+  constructor(
+    @Inject(BUS) private readonly bus: RoomBus,
+    @Inject(KV) private readonly kv: KeyValueStore,
+    @Inject(DB) private readonly db: Db,
+  ) {
+    this.unsubscribe = bus.onMessage((m) => {
+      this.deliver(m);
+    });
+  }
+
+  /** Registers the WebSocket route; call before the server starts listening. */
+  attach(fastify: FastifyInstance): void {
+    fastify.get(WS_PATH, { websocket: true }, (socket: WebSocket, request: FastifyRequest) => {
+      this.accept(socket, request);
+    });
+    this.heartbeat = setInterval(() => {
+      this.sweep();
+    }, HEARTBEAT_MS);
+    this.heartbeat.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.heartbeat);
+    this.unsubscribe();
+    for (const conns of this.rooms.values())
+      for (const c of conns) c.socket.close(1001, 'Server shutting down');
+  }
+
+  /** Number of open sockets in a room on this instance (diagnostics, tests). */
+  localConnections(roomId: string): number {
+    return this.rooms.get(roomId)?.size ?? 0;
+  }
+
+  private accept(socket: WebSocket, request: FastifyRequest): void {
+    // Queue frames that arrive while the ticket is being checked.
+    const pending: string[] = [];
+    let conn: Connection | undefined;
+    let chain = Promise.resolve();
+    socket.on('message', (data: Buffer, isBinary: boolean) => {
+      if (isBinary) return;
+      const raw = data.toString('utf8');
+      if (conn === undefined) pending.push(raw);
+      else {
+        const ready = conn;
+        chain = chain.then(() => this.onFrame(ready, raw));
+      }
+    });
+    socket.on('close', () => {
+      if (conn !== undefined) void this.disconnect(conn);
+    });
+    socket.on('pong', () => {
+      if (conn !== undefined) conn.alive = true;
+    });
+
+    const ticket = (request.query as { ticket?: unknown }).ticket;
+    void (async () => {
+      const claims = typeof ticket === 'string' ? await consumeTicket(this.kv, ticket) : null;
+      const member =
+        claims === null
+          ? null
+          : await this.db.roomMember.findUnique({
+              where: { roomId_userId: { roomId: claims.roomId, userId: claims.userId } },
+            });
+      if (claims === null || member === null || member.banned) {
+        socket.close(CLOSE.INVALID_TICKET, 'Invalid or expired ticket');
+        return;
+      }
+      conn = {
+        ...claims,
+        id: randomUUID(),
+        socket,
+        alive: true,
+        windowStart: Date.now(),
+        windowCount: 0,
+      };
+      let local = this.rooms.get(conn.roomId);
+      if (local === undefined) this.rooms.set(conn.roomId, (local = new Set()));
+      local.add(conn);
+
+      const first = await this.bus.presenceJoin(conn.roomId, conn.userId, conn.displayName);
+      await this.sendSnapshot(conn);
+      if (first) {
+        await this.bus.publish(conn.roomId, {
+          t: 'presence.join',
+          d: { participantId: conn.userId, displayName: conn.displayName },
+        });
+      }
+      const ready = conn;
+      for (const raw of pending.splice(0)) chain = chain.then(() => this.onFrame(ready, raw));
+    })().catch((error: unknown) => {
+      this.logger.error({ err: error }, 'WebSocket accept failed');
+      socket.close(1011, 'Internal error');
+    });
+  }
+
+  private async onFrame(conn: Connection, raw: string): Promise<void> {
+    const now = Date.now();
+    if (now - conn.windowStart > RATE.windowMs) {
+      conn.windowStart = now;
+      conn.windowCount = 0;
+    }
+    if (++conn.windowCount > RATE.limit) {
+      this.send(conn, { t: 'error', d: problem('RATE_LIMITED') });
+      conn.socket.close(CLOSE.RATE_LIMITED, 'Too many messages');
+      return;
+    }
+
+    const decoded = decodeClientMessage(raw);
+    if (!decoded.ok) {
+      this.reply(conn, decoded.id, decoded.error);
+      return;
+    }
+    try {
+      await this.handle(conn, decoded.message, now);
+    } catch (error) {
+      this.logger.error({ err: error, t: decoded.message.t }, 'Realtime handler failed');
+      this.reply(conn, decoded.message.id, problem('INTERNAL'));
+    }
+  }
+
+  private async handle(conn: Connection, msg: ClientMessage, now: number): Promise<void> {
+    switch (msg.t) {
+      case 'clock.ping':
+        this.send(conn, { t: 'clock.pong', d: { t0: msg.d.t0, ts: Date.now() } });
+        return;
+
+      case 'presence.update':
+        await this.bus.presenceStatus(conn.roomId, conn.userId, msg.d.status);
+        await this.bus.publish(conn.roomId, {
+          t: 'presence.update',
+          d: { participantId: conn.userId, status: msg.d.status },
+        });
+        this.reply(conn, msg.id);
+        return;
+
+      case 'sync.cmd': {
+        const denied = await this.checkControl(conn);
+        if (denied !== null) {
+          this.reply(conn, msg.id, denied);
+          return;
+        }
+        const result = await this.bus.withLock(conn.roomId, async () => {
+          const next = reducePlayback(await this.bus.getPlayback(conn.roomId), msg.d, Date.now());
+          if (!next.ok) return next;
+          await this.bus.setPlayback(conn.roomId, next.state);
+          await this.bus.publish(conn.roomId, { t: 'sync.state', d: next.state });
+          return next;
+        });
+        if (!result.ok && result.reason === 'no-media') {
+          this.reply(
+            conn,
+            msg.id,
+            problem('CONFLICT', { detail: 'Load something to watch first.' }),
+          );
+        } else {
+          this.reply(conn, msg.id);
+        }
+        return;
+      }
+
+      case 'sync.report': {
+        const state = await this.bus.getPlayback(conn.roomId);
+        if (state?.status !== 'playing' || state.mediaId !== msg.d.mediaId || msg.d.adPlaying)
+          return;
+        const correction = decideCorrection({
+          localPosition: msg.d.position,
+          expectedPosition: expectedPosition(state, now),
+          baseRate: state.rate,
+        });
+        if (correction.kind === 'rate') {
+          this.send(conn, {
+            t: 'sync.correct',
+            d: { kind: 'rate', rate: correction.rate, durationMs: 5_000 },
+          });
+        } else if (correction.kind === 'seek') {
+          this.send(conn, {
+            t: 'sync.correct',
+            d: { kind: 'seek', position: correction.position },
+          });
+        }
+        return;
+      }
+
+      case 'resume': {
+        const events = await this.bus.replay(conn.roomId, msg.d.lastSeq);
+        if (events === null) await this.sendSnapshot(conn);
+        else for (const e of events) this.send(conn, e);
+        this.reply(conn, msg.id);
+        return;
+      }
+    }
+  }
+
+  /** Playback control: everyone by default; host/cohost only when the room says so. */
+  private async checkControl(conn: Connection): Promise<ProblemDetails | null> {
+    const member = await this.db.roomMember.findUnique({
+      where: { roomId_userId: { roomId: conn.roomId, userId: conn.userId } },
+      include: { room: { select: { settings: true } } },
+    });
+    if (member === null || member.banned) return problem('FORBIDDEN');
+    const hostOnly =
+      (member.room.settings as { hostOnlyControls?: unknown }).hostOnlyControls === true;
+    if (hostOnly && !can(member.role, 'room.update')) {
+      return problem('FORBIDDEN', { detail: 'Only hosts can control playback in this room.' });
+    }
+    return null;
+  }
+
+  private async sendSnapshot(conn: Connection): Promise<void> {
+    const [seq, playback, participants] = await Promise.all([
+      this.bus.currentSeq(conn.roomId),
+      this.bus.getPlayback(conn.roomId),
+      this.bus.participants(conn.roomId),
+    ]);
+    this.send(conn, {
+      t: 'room.snapshot',
+      d: { seq, playback, participants: participants.slice(0, 100) },
+    });
+  }
+
+  private async disconnect(conn: Connection): Promise<void> {
+    const local = this.rooms.get(conn.roomId);
+    local?.delete(conn);
+    if (local?.size === 0) this.rooms.delete(conn.roomId);
+    try {
+      if (await this.bus.presenceLeave(conn.roomId, conn.userId)) {
+        await this.bus.publish(conn.roomId, {
+          t: 'presence.leave',
+          d: { participantId: conn.userId },
+        });
+      }
+    } catch (error) {
+      this.logger.warn({ err: error }, 'Presence cleanup failed');
+    }
+  }
+
+  private deliver(m: BusMessage): void {
+    const local = this.rooms.get(m.roomId);
+    if (local === undefined) return;
+    for (const conn of local) {
+      if (m.kind === 'event') this.send(conn, m.message);
+      else if (conn.userId === m.userId) conn.socket.close(CLOSE.REMOVED, 'Removed from room');
+    }
+  }
+
+  private sweep(): void {
+    for (const conns of this.rooms.values()) {
+      for (const conn of conns) {
+        if (!conn.alive) {
+          conn.socket.terminate();
+          continue;
+        }
+        conn.alive = false;
+        conn.socket.ping();
+      }
+    }
+  }
+
+  private reply(conn: Connection, id: string | undefined, error?: ProblemDetails): void {
+    if (id === undefined) {
+      if (error !== undefined) this.send(conn, { t: 'error', d: error });
+      return;
+    }
+    this.send(conn, {
+      t: 'ack',
+      d: { id, ok: error === undefined, ...(error === undefined ? {} : { error }) },
+    });
+  }
+
+  private send(conn: Connection, message: ServerMessage): void {
+    if (conn.socket.readyState === conn.socket.OPEN) conn.socket.send(JSON.stringify(message));
+  }
+}

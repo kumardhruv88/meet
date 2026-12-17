@@ -1,10 +1,13 @@
 import 'reflect-metadata';
 import fastifyCookie from '@fastify/cookie';
+import fastifyWebsocket from '@fastify/websocket';
+import { MAX_MESSAGE_LENGTH } from '@watchalong/protocol';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import { AppModule, type AppModuleOptions } from './app.module.js';
 import { REQUEST_ID_HEADER, generateRequestId } from './common/request-id.js';
+import { RealtimeGateway } from './realtime/gateway.js';
 
 /** Request bodies above this are rejected with 413 (uploads use presigned URLs). */
 export const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -32,12 +35,16 @@ export async function createApp(options: AppModuleOptions): Promise<NestFastifyA
   );
   app.useLogger(app.get(Logger));
   await app.register(fastifyCookie);
+  // UTF-8 can take up to 4 bytes per character of the 64 Ki-character message limit.
+  await app.register(fastifyWebsocket, { options: { maxPayload: MAX_MESSAGE_LENGTH * 4 } });
   app.enableShutdownHooks();
 
   const fastify = app.getHttpAdapter().getInstance();
   fastify.addHook('onSend', async (request, reply) => {
     void reply.header(REQUEST_ID_HEADER, request.id);
   });
+
+  app.get(RealtimeGateway).attach(fastify);
 
   await app.init();
   await fastify.ready();

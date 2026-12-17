@@ -1,5 +1,3 @@
-import type { Redis } from 'ioredis';
-
 /** The few Redis operations auth needs, so tests can use an in-memory store. */
 export interface KeyValueStore {
   set(key: string, value: string, ttlSeconds: number): Promise<void>;
@@ -7,22 +5,6 @@ export interface KeyValueStore {
   take(key: string): Promise<string | null>;
   /** Increments a counter; the TTL starts at the first increment of a window. */
   increment(key: string, ttlSeconds: number): Promise<number>;
-}
-
-/** Backed by ioredis; the client's keyPrefix namespaces every key. */
-export function redisStore(redis: Redis): KeyValueStore {
-  return {
-    async set(key, value, ttlSeconds) {
-      await redis.set(key, value, 'EX', ttlSeconds);
-    },
-    take: (key) => redis.getdel(key),
-    async increment(key, ttlSeconds) {
-      const results = await redis.multi().incr(key).expire(key, ttlSeconds, 'NX').exec();
-      const count = results?.[0]?.[1];
-      if (typeof count !== 'number') throw new Error('Redis INCR failed');
-      return count;
-    },
-  };
 }
 
 /** In-process store for tests and single-instance development. */
