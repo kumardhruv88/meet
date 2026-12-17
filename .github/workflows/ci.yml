@@ -64,3 +64,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Build Storybook
+        run: pnpm --filter @watchalong/ui build-storybook

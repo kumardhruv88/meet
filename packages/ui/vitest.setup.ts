@@ -20,3 +20,17 @@ if (!('ResizeObserver' in globalThis)) {
     }
   };
 }
+
+// jsdom lacks pointer capture and scrollIntoView, which Radix Select uses.
+// Guarded: some test files (tokens.test.ts) run in the node environment.
+const hasDom = typeof Element !== 'undefined';
+if (hasDom && !('hasPointerCapture' in Element.prototype)) {
+  Object.assign(Element.prototype, {
+    hasPointerCapture: () => false,
+    setPointerCapture: () => undefined,
+    releasePointerCapture: () => undefined,
+  });
+}
+if (hasDom && !('scrollIntoView' in Element.prototype)) {
+  Object.assign(Element.prototype, { scrollIntoView: () => undefined });
+}

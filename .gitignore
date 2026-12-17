@@ -30,3 +30,4 @@ test-results/
 
 # local data (filesystem storage driver)
 .data/
+storybook-static/
