@@ -9,9 +9,12 @@ import { tmdbImage, type TitleSummary } from '../../lib/catalog';
 export function TitleCard({
   title,
   priority = false,
+  caption,
 }: {
   title: TitleSummary;
   priority?: boolean;
+  /** A line under the title, e.g. why it was recommended. */
+  caption?: string | undefined;
 }) {
   const t = useTranslations('catalog');
   const poster = tmdbImage(title.posterPath, 'w342');
@@ -43,9 +46,13 @@ export function TitleCard({
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent opacity-0 transition-opacity group-hover/card:opacity-100" />
       </div>
       <p className="mt-2 line-clamp-1 text-[13px] font-medium text-fg-1">{title.name}</p>
-      <p className="text-[12px] text-fg-3">
-        {title.year ?? '—'} · {title.type === 'movie' ? t('movie') : t('series')}
-      </p>
+      {caption === undefined ? (
+        <p className="text-[12px] text-fg-3">
+          {title.year ?? '—'} · {title.type === 'movie' ? t('movie') : t('series')}
+        </p>
+      ) : (
+        <p className="line-clamp-1 text-[12px] text-accent/90">{caption}</p>
+      )}
     </Link>
   );
 }

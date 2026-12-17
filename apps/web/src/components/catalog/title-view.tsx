@@ -1,6 +1,16 @@
 'use client';
 
-import { ArrowLeft, ExternalLink, Film, Loader2, Play, User, Users, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarPlus,
+  ExternalLink,
+  Film,
+  Loader2,
+  Play,
+  User,
+  Users,
+  X,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
@@ -13,7 +23,9 @@ import {
   type TitleView as Title,
 } from '../../lib/catalog';
 import { useSession } from '../../lib/session';
+import { ScheduleDialog } from '../parties/schedule-dialog';
 import { SaveButton } from '../watchlist/save-button';
+import { FeedbackButtons, useSignal } from './feedback-buttons';
 import { RatingChips } from './rating-chips';
 
 type Load =
@@ -68,6 +80,8 @@ export function TitleView({ titleKey }: { titleKey: string }) {
 function TitleBody({ title }: { title: Title }) {
   const t = useTranslations('catalog');
   const [trailer, setTrailer] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const signal = useSignal();
   const backdrop = tmdbImage(title.backdropPath, 'w1280');
   const poster = tmdbImage(title.posterPath, 'w500');
   const facts = [
@@ -165,6 +179,7 @@ function TitleBody({ title }: { title: Title }) {
                 type="button"
                 onClick={() => {
                   setTrailer(true);
+                  signal(title.key, 'trailer_view');
                 }}
                 className="flex h-12 items-center gap-2 rounded-[12px] border border-white/15 bg-white/[0.06] px-5 text-sm font-medium backdrop-blur transition-colors hover:bg-white/[0.12]"
               >
@@ -172,7 +187,27 @@ function TitleBody({ title }: { title: Title }) {
                 {t('trailer')}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                setPlanning(true);
+              }}
+              className="flex h-12 items-center gap-2 rounded-[12px] border border-white/15 bg-white/[0.06] px-5 text-sm font-medium backdrop-blur transition-colors hover:bg-white/[0.12]"
+            >
+              <CalendarPlus aria-hidden className="size-4" />
+              {t('planParty')}
+            </button>
+            <FeedbackButtons titleKey={title.key} />
           </div>
+          {planning ? (
+            <ScheduleDialog
+              titleKey={title.key}
+              defaultName={t('roomName', { name: title.name }).slice(0, 80)}
+              onClose={() => {
+                setPlanning(false);
+              }}
+            />
+          ) : null}
 
           {title.tagline === null ? null : (
             <p className="mt-8 text-[15px] italic text-fg-2">“{title.tagline}”</p>

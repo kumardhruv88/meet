@@ -40,6 +40,15 @@ const GENRES = [
 type Genre = (typeof GENRES)[number];
 type Sort = 'popular' | 'rated' | 'new';
 
+type Reason =
+  | { kind: 'because'; name: string }
+  | { kind: 'friends'; count: number }
+  | { kind: 'acclaimed'; rating: number }
+  | { kind: 'new' }
+  | { kind: 'match' }
+  | { kind: 'popular' };
+type Recommended = TitleSummary & { reason: Reason };
+
 interface Home {
   hero: TitleSummary[];
   rows: { id: string; results: TitleSummary[] }[];
@@ -158,9 +167,12 @@ export function DiscoverView() {
             ) : home.status === 'loading' ? (
               <RowSkeleton />
             ) : (
-              home.data.rows.map((row) => (
-                <Shelf key={row.id} title={t(`row_${row.id}`)} items={row.results} />
-              ))
+              <>
+                <ForYou region={region} />
+                {home.data.rows.map((row) => (
+                  <Shelf key={row.id} title={t(`row_${row.id}`)} items={row.results} />
+                ))}
+              </>
             )
           ) : (
             <section className="mt-8" aria-label={t(`genre_${genre}`)}>
@@ -510,8 +522,43 @@ function PickCard({ title }: { title: TitleSummary }) {
   );
 }
 
+/** Personal picks with a "why" line under each (hidden until there's something to show). */
+function ForYou({ region }: { region: string }) {
+  const t = useTranslations('catalog');
+  const recs = useResource<{ results: Recommended[] }>(`/v1/discover/for-you?region=${region}`);
+  const items = recs.data?.results ?? [];
+  if (items.length === 0) return null;
+  const why = (r: Reason): string => {
+    switch (r.kind) {
+      case 'because':
+        return t('why_because', { name: r.name });
+      case 'friends':
+        return t('why_friends', { count: r.count });
+      case 'acclaimed':
+        return t('why_acclaimed', { rating: r.rating.toFixed(1) });
+      default:
+        return t(`why_${r.kind}`);
+    }
+  };
+  return (
+    <Shelf
+      title={t('row_for_you')}
+      items={items}
+      caption={(item) => why((item as Recommended).reason)}
+    />
+  );
+}
+
 /** A horizontally scrolling row with snap and arrow buttons. */
-function Shelf({ title, items }: { title: string; items: TitleSummary[] }) {
+function Shelf({
+  title,
+  items,
+  caption,
+}: {
+  title: string;
+  items: TitleSummary[];
+  caption?: (item: TitleSummary) => string;
+}) {
   const t = useTranslations('catalog');
   const track = useRef<HTMLUListElement>(null);
   const scroll = (dir: number) => {
@@ -554,7 +601,7 @@ function Shelf({ title, items }: { title: string; items: TitleSummary[] }) {
             key={item.key}
             className="w-[38%] shrink-0 snap-start sm:w-[24%] md:w-[19%] lg:w-[15.5%]"
           >
-            <TitleCard title={item} priority={i < 4} />
+            <TitleCard title={item} priority={i < 4} caption={caption?.(item)} />
           </li>
         ))}
       </ul>

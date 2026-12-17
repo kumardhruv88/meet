@@ -1,14 +1,16 @@
 'use client';
 
-import { ListVideo, Loader2, Play, Plus, X } from 'lucide-react';
+import { CalendarPlus, ListVideo, Loader2, Play, Plus, Sparkles, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ApiError } from '../../lib/api';
+import { tmdbImage, type TitleSummary } from '../../lib/catalog';
 import { useResource } from '../../lib/use-resource';
 import { useSession } from '../../lib/session';
 import { byVotes, type ListDetail, type ListItem } from '../../lib/watchlists';
 import { RealtimeError } from '../../realtime/client';
 import { useRealtime, useRoomState } from '../../realtime/provider';
+import { ScheduleDialog } from '../parties/schedule-dialog';
 import { ItemRow } from '../watchlist/item-row';
 
 /** Media the room can start directly: YouTube, or a link with its own URL. */
@@ -39,6 +41,8 @@ export function RoomListPanel({
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [suggest, setSuggest] = useState(false);
 
   const data = list.data;
   const items = data === undefined ? [] : byVotes(data.items.filter((i) => i.status !== 'watched'));
@@ -87,16 +91,37 @@ export function RoomListPanel({
           <ListVideo aria-hidden className="size-4 text-accent" />
           {t('roomList')}
         </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('close')}
-          className="grid size-8 place-items-center rounded-[8px] text-fg-2 hover:bg-white/10 hover:text-fg-1"
-        >
-          <X aria-hidden className="size-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setPlanning(true);
+            }}
+            aria-label={t('scheduleParty')}
+            title={t('scheduleParty')}
+            className="grid size-8 place-items-center rounded-[8px] text-fg-2 hover:bg-white/10 hover:text-fg-1"
+          >
+            <CalendarPlus aria-hidden className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('close')}
+            className="grid size-8 place-items-center rounded-[8px] text-fg-2 hover:bg-white/10 hover:text-fg-1"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        </div>
       </div>
       <p className="px-4 pt-1 text-[12px] text-fg-3">{t('roomListHint')}</p>
+      {planning ? (
+        <ScheduleDialog
+          roomSlug={slug}
+          onClose={() => {
+            setPlanning(false);
+          }}
+        />
+      ) : null}
 
       <form
         className="mx-4 mt-3 flex gap-2"
@@ -191,7 +216,95 @@ export function RoomListPanel({
             ))}
           </ul>
         )}
+        {data === undefined ? null : suggest ? (
+          <Suggestions
+            slug={slug}
+            disabled={busy}
+            onAdd={(titleKey) => {
+              mutate(() => request(`${base}/items`, { method: 'POST', body: { titleKey } }));
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setSuggest(true);
+            }}
+            className="mx-2 mt-3 flex h-10 w-[calc(100%-1rem)] items-center justify-center gap-2 rounded-[10px] border border-dashed border-white/15 text-[13px] text-fg-2 transition-colors hover:border-accent/60 hover:text-fg-1"
+          >
+            <Sparkles aria-hidden className="size-4 text-accent" />
+            {t('suggest')}
+          </button>
+        )}
       </div>
     </aside>
+  );
+}
+
+type Suggestion = TitleSummary & { reason: { kind: string; name?: string } };
+
+/** Group picks for whoever is in the room right now (docs/19 §3.5). */
+function Suggestions({
+  slug,
+  disabled,
+  onAdd,
+}: {
+  slug: string;
+  disabled: boolean;
+  onAdd: (titleKey: string) => void;
+}) {
+  const t = useTranslations('lists');
+  const recs = useResource<{ results: Suggestion[] }>(`/v1/rooms/${slug}/recommendations`);
+  return (
+    <section aria-label={t('suggestions')} className="mt-4 border-t border-white/[0.08] px-2 pt-3">
+      <h3 className="flex items-center gap-2 px-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-fg-3">
+        <Sparkles aria-hidden className="size-3.5 text-accent" />
+        {t('suggestions')}
+      </h3>
+      {recs.status === 'loading' ? (
+        <div className="grid place-items-center py-6">
+          <Loader2 aria-label={t('loading')} className="size-4 animate-spin text-fg-3" />
+        </div>
+      ) : recs.status === 'error' || recs.data.results.length === 0 ? (
+        <p className="px-2 py-4 text-[12px] text-fg-3">{t('noSuggestions')}</p>
+      ) : (
+        <ul className="mt-2">
+          {recs.data.results.slice(0, 6).map((s) => {
+            const art = tmdbImage(s.posterPath, 'w92');
+            return (
+              <li
+                key={s.key}
+                className="flex items-center gap-3 rounded-[10px] p-2 hover:bg-white/[0.04]"
+              >
+                <div className="h-[54px] w-9 shrink-0 overflow-hidden rounded-[6px] bg-white/[0.06]">
+                  {art === null ? null : (
+                    <img src={art} alt="" loading="lazy" className="size-full object-cover" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium">{s.name}</p>
+                  <p className="truncate text-[11px] text-fg-3">
+                    {s.reason.kind === 'because' && s.reason.name !== undefined
+                      ? t('becauseRoom', { name: s.reason.name })
+                      : (s.year ?? '')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={t('addNamed', { name: s.name })}
+                  onClick={() => {
+                    onAdd(s.key);
+                  }}
+                  className="grid size-8 place-items-center rounded-full border border-white/15 text-fg-2 transition-colors hover:border-accent hover:bg-accent-solid hover:text-white disabled:opacity-50"
+                >
+                  <Plus aria-hidden className="size-4" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
