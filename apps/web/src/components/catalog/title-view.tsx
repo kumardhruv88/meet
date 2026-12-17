@@ -13,6 +13,7 @@ import {
   type TitleView as Title,
 } from '../../lib/catalog';
 import { useSession } from '../../lib/session';
+import { SaveButton } from '../watchlist/save-button';
 import { RatingChips } from './rating-chips';
 
 type Load =
@@ -158,6 +159,7 @@ function TitleBody({ title }: { title: Title }) {
 
           <div className="mt-6 flex flex-wrap gap-3">
             <WatchTogether title={title} />
+            <SaveButton titleKey={title.key} />
             {title.trailerKey === null ? null : (
               <button
                 type="button"
