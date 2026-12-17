@@ -1,6 +1,6 @@
 import { ConfigError, loadEnv, redactUrl } from '@watchalong/config';
+import { createDb } from '@watchalong/db';
 import { Redis } from 'ioredis';
-import pg from 'pg';
 import { Logger } from 'nestjs-pino';
 import { createApp } from './create-app.js';
 import type { ReadinessCheck } from './health/readiness.js';
@@ -18,15 +18,11 @@ async function main(): Promise<void> {
     throw error;
   }
 
-  // Step 1.2 replaces this pool with Prisma; until then it backs /ready only.
-  const pool = new pg.Pool({
-    connectionString: env.DATABASE_URL,
-    max: 2,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
-  });
-  pool.on('error', (error) => {
-    console.error('Postgres pool error:', error.message);
+  // One Prisma client (and pool) per process; DATABASE_URL is the pooled Neon URL.
+  const db = createDb(env.DATABASE_URL, {
+    onPoolError: (error) => {
+      console.error('Postgres pool error:', error.message);
+    },
   });
   const redis = new Redis(env.REDIS_URL, {
     lazyConnect: true,
@@ -41,7 +37,7 @@ async function main(): Promise<void> {
     {
       name: 'postgres',
       check: async () => {
-        await pool.query('SELECT 1');
+        await db.$queryRaw`SELECT 1`;
       },
     },
     {
@@ -52,12 +48,12 @@ async function main(): Promise<void> {
     },
   ];
 
-  const app = await createApp({ env, readinessChecks });
+  const app = await createApp({ env, db, readinessChecks });
   app
     .getHttpAdapter()
     .getInstance()
     .addHook('onClose', async () => {
-      await Promise.allSettled([pool.end(), redis.quit()]);
+      await Promise.allSettled([db.$disconnect(), redis.quit()]);
     });
 
   await app.listen({ port: env.API_PORT, host: '0.0.0.0' });

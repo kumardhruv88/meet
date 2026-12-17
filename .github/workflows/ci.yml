@@ -33,6 +33,23 @@ jobs:
     name: Unit tests + coverage
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Real Postgres (same major as Neon, with pgvector) for repository tests.
+    # Containers run only on CI runners, never on the developer laptop.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: watchalong
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/watchalong
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -41,6 +58,17 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Migrations match the Prisma schema (drift check)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/watchalong
+          SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/shadow
+        run: |
+          psql postgresql://postgres:postgres@localhost:5432/watchalong -c 'CREATE DATABASE shadow'
+          pnpm --filter @watchalong/db migrate:check
+      - name: Migrations deploy cleanly
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/watchalong
+        run: pnpm --filter @watchalong/db migrate:deploy
       - run: pnpm test:coverage
       - name: Upload coverage report
         if: always()

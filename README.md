@@ -114,6 +114,19 @@ pnpm build            # build all packages
 2. Optional until later steps: native [LiveKit server](https://github.com/livekit/livekit/releases) (`livekit-server.exe --dev`) and [Mailpit](https://github.com/axllent/mailpit/releases) (`mailpit.exe`).
 3. `pnpm dev:doctor` checks every service and tells you what is missing.
 
+### Database
+
+```bash
+pnpm --filter @watchalong/db build            # generate the Prisma client + compile
+pnpm --filter @watchalong/db migrate:deploy   # apply migrations (uses DIRECT_DATABASE_URL)
+pnpm --filter @watchalong/db seed             # dev data: users alice, bob; room mvn-ight-wat
+```
+
+- Schema: `packages/db/prisma/schema.prisma` (Prisma 7). New migration SQL:
+  `pnpm --filter @watchalong/db exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`
+  into a new `prisma/migrations/<timestamp>_<name>/migration.sql`, then `migrate:deploy`.
+- Tests need no database setup: they run on in-memory PGlite locally, and on a real Postgres container in CI (each test file in its own schema). Set `TEST_DATABASE_URL` to run them against any Postgres.
+
 ### API
 
 ```bash

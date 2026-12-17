@@ -1,5 +1,16 @@
-import { Body, Controller, Get, Module, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Module,
+  NotFoundException,
+  Param,
+  Post,
+  Req,
+} from '@nestjs/common';
 import type { Env } from '@watchalong/config';
+import { RoomsRepository, type Db } from '@watchalong/db';
 import { loadEnv } from '@watchalong/config';
 import { problem } from '@watchalong/protocol';
 import type { FastifyRequest } from 'fastify';
@@ -23,6 +34,16 @@ const CreateThing = z.object({
 /** Test-only routes that exercise validation and error mapping. */
 @Controller('_test')
 class ProbeController {
+  constructor(@Inject(RoomsRepository) private readonly rooms: RoomsRepository) {}
+
+  /** Proves the database module wiring end to end. */
+  @Get('rooms/:slug')
+  async room(@Param('slug') slug: string) {
+    const room = await this.rooms.findBySlug(slug);
+    if (room === null) throw new NotFoundException();
+    return { name: room.name, slug: room.slug };
+  }
+
   @Post('things')
   create(@Body(new ZodValidationPipe(CreateThing)) body: z.output<typeof CreateThing>) {
     return body;
@@ -47,6 +68,10 @@ class ProbeController {
 @Module({ controllers: [ProbeController] })
 class ProbeModule {}
 
-export function createTestApp(readinessChecks: readonly ReadinessCheck[] = [], env: Env = testEnv) {
-  return createApp({ env, readinessChecks, imports: [ProbeModule] });
+export function createTestApp(
+  db: Db,
+  readinessChecks: readonly ReadinessCheck[] = [],
+  env: Env = testEnv,
+) {
+  return createApp({ env, db, readinessChecks, imports: [ProbeModule] });
 }

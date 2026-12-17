@@ -31,3 +31,6 @@ test-results/
 # local data (filesystem storage driver)
 .data/
 storybook-static/
+
+# generated code
+packages/db/src/generated/

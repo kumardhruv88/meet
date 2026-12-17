@@ -13,6 +13,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/node_modules/**',
       '**/storybook-static/**',
+      '**/src/generated/**',
     ],
   },
   js.configs.recommended,

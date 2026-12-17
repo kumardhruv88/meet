@@ -17,11 +17,11 @@
     "@nestjs/core": "^12.7.2",
     "@nestjs/platform-fastify": "^12.7.2",
     "@watchalong/config": "workspace:*",
+    "@watchalong/db": "workspace:*",
     "@watchalong/protocol": "workspace:*",
     "fastify": "^5.12.10",
     "ioredis": "^6.2.0",
     "nestjs-pino": "^5.3.2",
-    "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
@@ -30,7 +30,6 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@types/pg": "^8.23.1",
     "pino-pretty": "^13.2.0"
   }
 }

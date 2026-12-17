@@ -2,3 +2,4 @@
  * the app never relies on emitted decorator metadata (tests run through Vite). */
 export const ENV = Symbol('ENV');
 export const READINESS_CHECKS = Symbol('READINESS_CHECKS');
+export const DB = Symbol('DB');

@@ -4,3 +4,4 @@ coverage
 .turbo
 .next
 LICENSE
+packages/db/src/generated

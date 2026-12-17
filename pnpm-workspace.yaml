@@ -3,7 +3,9 @@ packages:
   - 'services/*'
   - 'packages/*'
 allowBuilds:
+  '@prisma/engines': true
   esbuild: true
+  prisma: true
 minimumReleaseAgeExclude:
   - fast-check@5.0.0
   - '@storybook/builder-vite@11.0.7'

@@ -1,6 +1,8 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ProblemDetails } from '@watchalong/protocol';
-import { afterEach, describe, expect, it } from 'vitest';
+import { RoomsRepository, AuditRepository } from '@watchalong/db';
+import { createTestDb, type TestDb } from '@watchalong/db/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { BODY_LIMIT_BYTES } from './create-app.js';
 import type { ReadinessCheck } from './health/readiness.js';
 import { createTestApp, testEnv } from './test/app.js';
@@ -8,6 +10,15 @@ import { createTestApp, testEnv } from './test/app.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 let app: NestFastifyApplication | undefined;
+let testDb: TestDb;
+
+beforeAll(async () => {
+  testDb = await createTestDb();
+});
+
+afterAll(async () => {
+  await testDb.close();
+});
 
 afterEach(async () => {
   await app?.close();
@@ -15,7 +26,7 @@ afterEach(async () => {
 });
 
 async function start(checks?: readonly ReadinessCheck[], env = testEnv) {
-  app = await createTestApp(checks, env);
+  app = await createTestApp(testDb.db, checks, env);
   return app.getHttpAdapter().getInstance();
 }
 
@@ -181,6 +192,21 @@ describe('zod validation pipe', () => {
     expect(res.statusCode).toBe(400);
     const body = expectProblem(res.json(), 'VALIDATION_FAILED', 400);
     expect(body.errors?.[0]?.path).toBe('(root)');
+  });
+});
+
+describe('database wiring', () => {
+  it('injects repositories backed by the shared client', async () => {
+    const owner = await testDb.db.user.create({ data: { username: 'owner', displayName: 'O' } });
+    const room = await new RoomsRepository(testDb.db, new AuditRepository(testDb.db)).create({
+      ownerId: owner.id,
+      name: 'Movie Night',
+    });
+    const fastify = await start();
+    const found = await fastify.inject({ url: `/_test/rooms/${room.slug}` });
+    expect(found.json()).toEqual({ name: 'Movie Night', slug: room.slug });
+    const missing = await fastify.inject({ url: '/_test/rooms/zzz-zzzz-zzz' });
+    expectProblem(missing.json(), 'NOT_FOUND', 404);
   });
 });
 

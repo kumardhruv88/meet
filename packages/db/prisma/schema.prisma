@@ -1,0 +1,169 @@
+// WatchAlong relational schema (docs/08). Step 1.2: identity, sessions, rooms, audit.
+// Conventions: snake_case tables/columns, UUID v7 primary keys (time-ordered),
+// timestamptz everywhere, soft delete via deleted_at where the docs require it.
+// CHECK constraints that Prisma cannot express live in the migration SQL.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AuthProvider {
+  email
+  google
+  github
+
+  @@map("auth_provider")
+}
+
+enum RoomType {
+  instant
+  persistent
+
+  @@map("room_type")
+}
+
+enum RoomAccess {
+  link
+  invite
+  knock
+
+  @@map("room_access")
+}
+
+enum RoomRole {
+  host
+  cohost
+  member
+  guest
+
+  @@map("room_role")
+}
+
+model User {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  /// Lowercase `[a-z0-9_]{3,20}` (CHECK in SQL).
+  username    String    @unique
+  displayName String    @map("display_name")
+  /// Stored lowercase (CHECK in SQL); null for guests.
+  email       String?   @unique
+  avatarUrl   String?   @map("avatar_url")
+  isGuest     Boolean   @default(false) @map("is_guest")
+  /// ISO 3166-1 alpha-2, drives catalogs and data residency.
+  region      String    @default("IN") @db.Char(2)
+  /// Self-declared streaming services, e.g. {netflix, prime}.
+  platforms   String[]  @default([])
+  settings    Json      @default("{}")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  identities  AuthIdentity[]
+  sessions    Session[]
+  ownedRooms  Room[]         @relation("RoomOwner")
+  memberships RoomMember[]
+  auditEvents AuditLog[]
+
+  @@index([isGuest, createdAt])
+  @@map("users")
+}
+
+model AuthIdentity {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  provider    AuthProvider
+  /// Provider's stable subject ID (OAuth `sub`, or the email for magic links).
+  providerSub String       @map("provider_sub")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSub])
+  @@index([userId])
+  @@map("auth_identities")
+}
+
+/// One refresh-token chain. Rotation creates a new row in the same family;
+/// presenting a revoked token revokes the whole family (reuse detection).
+model Session {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  familyId    String    @map("family_id") @db.Uuid
+  /// SHA-256 of the refresh token; the token itself is never stored.
+  refreshHash String    @unique @map("refresh_hash")
+  userAgent   String?   @map("user_agent")
+  /// Salted hash of the client IP (privacy: never the raw address).
+  ipHash      String?   @map("ip_hash")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Room {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  /// `abc-defg-hij` (format CHECK in SQL); also used in invite links.
+  slug         String     @unique
+  name         String
+  ownerId      String     @map("owner_id") @db.Uuid
+  type         RoomType   @default(instant)
+  access       RoomAccess @default(link)
+  locked       Boolean    @default(false)
+  settings     Json       @default("{}")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastActiveAt DateTime   @default(now()) @map("last_active_at") @db.Timestamptz(3)
+  archivedAt   DateTime?  @map("archived_at") @db.Timestamptz(3)
+
+  owner   User         @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members RoomMember[]
+  audit   AuditLog[]
+
+  @@index([ownerId, lastActiveAt(sort: Desc)])
+  @@map("rooms")
+}
+
+model RoomMember {
+  roomId     String    @map("room_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  role       RoomRole  @default(member)
+  joinedAt   DateTime  @default(now()) @map("joined_at") @db.Timestamptz(3)
+  mutedUntil DateTime? @map("muted_until") @db.Timestamptz(3)
+  banned     Boolean   @default(false)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId])
+  @@map("room_members")
+}
+
+/// Host actions, role changes and bans (kept 1 year, docs/08 §4).
+model AuditLog {
+  id      String   @id @default(uuid(7)) @db.Uuid
+  actorId String?  @map("actor_id") @db.Uuid
+  roomId  String?  @map("room_id") @db.Uuid
+  action  String
+  data    Json     @default("{}")
+  at      DateTime @default(now()) @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  room  Room? @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@index([roomId, at(sort: Desc)])
+  @@index([at])
+  @@map("audit_log")
+}
