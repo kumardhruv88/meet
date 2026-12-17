@@ -4,8 +4,8 @@ import { DEFAULT_DRIFT_POLICY as P, decideCorrection, type Correction } from './
 
 describe('decideCorrection', () => {
   it('ignores drift within tolerance', () => {
-    expect(decideCorrection({ localPosition: 10.1, expectedPosition: 10 }).kind).toBe('none');
-    expect(decideCorrection({ localPosition: 9.86, expectedPosition: 10 }).kind).toBe('none');
+    expect(decideCorrection({ localPosition: 10.08, expectedPosition: 10 }).kind).toBe('none');
+    expect(decideCorrection({ localPosition: 9.91, expectedPosition: 10 }).kind).toBe('none');
   });
 
   it('slows down when ahead of the room', () => {

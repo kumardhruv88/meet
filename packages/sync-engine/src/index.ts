@@ -4,3 +4,7 @@ export { expectedPosition, isNewerState } from './playback.js';
 export type { PlaybackState, PlaybackStatus } from './playback.js';
 export { DEFAULT_DRIFT_POLICY, decideCorrection } from './drift.js';
 export type { Correction, DriftInput, DriftPolicy } from './drift.js';
+export { barrierStep, DEFAULT_BARRIER_CONFIG, initialBarrier } from './barrier.js';
+export type { BarrierAction, BarrierConfig, BarrierEvent, BarrierState } from './barrier.js';
+export { correctionEpisodes, driftQuantile, seededRandom, simulate } from './simulator.js';
+export type { SimClient, SimResult, SimSample, SimScenario } from './simulator.js';

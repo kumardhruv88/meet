@@ -215,8 +215,8 @@ Every 1 s each client computes `drift = localPos − expectedPos`:
 
 | \|drift\|                        | Action                                                                                                            |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| < 150 ms                         | none (imperceptible)                                                                                              |
-| 150 ms – 2 s                     | adjust `playbackRate` to 1 ± min(0.08, \|drift\|/4) until within 50 ms (smooth, inaudible pitch-preserved change) |
+| < 100 ms                         | none (imperceptible)                                                                                              |
+| 100 ms – 2 s                     | adjust `playbackRate` to 1 ± min(0.08, \|drift\|/4) until within 50 ms (smooth, inaudible pitch-preserved change) |
 | > 2 s                            | hard seek to `expectedPos + seekLatency[adapter]` (learned per site; Netflix ~400 ms)                             |
 | Adapter disallows `playbackRate` | hard seek threshold lowered to 500 ms                                                                             |
 
@@ -224,6 +224,8 @@ Every 1 s each client computes `drift = localPos − expectedPos`:
 
 - If any client reports `buffering` for more than 1.5 s and "pause for buffering" is ON, the room enters `buffering_barrier` and everyone pauses. When all report `canplay`, play resumes after a 300 ms schedule.
 - A client who stays stuck for more than 15 s is **dropped from the barrier** (badge: "Riya is catching up"), so one bad connection doesn't freeze the room.
+- Implemented as a pure state machine (`barrierStep` in `@watchalong/sync-engine`): the room actor feeds it buffering reports and 250 ms ticks. A member who buffers again after recovering rejoins the barrier, so holds can extend while people are genuinely stuck, but once reports stop the room is always released within 15 s (property-tested).
+- The whole sync stack (clock sync, drift policy, scheduled starts) is checked by a seeded, deterministic simulator (`simulate`): random clock offsets (±5 s) and skew (±100 ppm), one-way delay 5–210 ms, player speed error ±0.2 %, seek latency up to 400 ms, start error ±5 s. Property: drift p95 < 150 ms and max < 250 ms after 40 s, with no seeks and at most a few gentle rate nudges per minute. The tolerance is 100 ms (not 150 ms) because the simulator showed that a player running 0.15 % fast saw-tooths up to the tolerance, which put p95 right on the 150 ms SLO.
 
 ### 6.5 Ads, intros, episodes
 

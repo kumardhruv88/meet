@@ -22,7 +22,7 @@ export interface DriftPolicy {
 }
 
 export const DEFAULT_DRIFT_POLICY: DriftPolicy = Object.freeze({
-  toleranceSec: 0.15,
+  toleranceSec: 0.1,
   settleSec: 0.05,
   seekThresholdSec: 2,
   seekThresholdNoRateSec: 0.5,
