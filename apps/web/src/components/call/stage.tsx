@@ -5,11 +5,13 @@ import {
   useTracks,
   type TrackReferenceOrPlaceholder,
 } from '@livekit/components-react';
+import { syncSiteOf } from '@watchalong/protocol';
 import { Track } from 'livekit-client';
 import { useEffect, useRef, useState } from 'react';
 import { gridColumns } from '../../lib/call';
 import { useSyncState } from '../../realtime/provider';
 import { CinemaStage } from './cinema-stage';
+import { ExtensionStage } from './extension-stage';
 import { playerSourceOf, WatchStage } from './watch-stage';
 import { ParticipantTile } from './participant-tile';
 
@@ -60,6 +62,14 @@ export function Stage({ view }: { view: ViewMode }) {
     return (
       <div ref={ref} className="size-full min-h-0">
         <WatchStage playback={playback} cameras={cameras} />
+      </div>
+    );
+
+  // The room is watching on a streaming site, each person in their own tab.
+  if (playback !== null && playback.status !== 'ended' && syncSiteOf(playback.mediaId) !== null)
+    return (
+      <div ref={ref} className="size-full min-h-0">
+        <ExtensionStage playback={playback} cameras={cameras} />
       </div>
     );
 

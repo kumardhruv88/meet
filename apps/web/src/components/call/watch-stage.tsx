@@ -23,7 +23,8 @@ const SEEK_LATENCY_SEC = 0.3;
 export function playerSourceOf(playback: PlaybackState): PlayerSource | null {
   const videoId = youtubeIdOf(playback.mediaId);
   if (videoId !== null) return { kind: 'youtube', videoId };
-  if (playback.src !== undefined) {
+  // Direct links (`url:` ids); streaming-site titles also carry a src, for the extension.
+  if (playback.src !== undefined && playback.mediaId.startsWith('url:')) {
     const hls = /\.m3u8$/i.test(playback.src.split(/[?#]/)[0] ?? '');
     return { kind: 'video', src: playback.src, hls };
   }

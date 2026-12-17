@@ -1,5 +1,6 @@
 import type { ServerMessage, ServerPayload } from '@watchalong/protocol';
 import { isNewerState, type PlaybackState } from '@watchalong/sync-engine';
+import type { CloseReason, ConnectionStatus } from '@watchalong/realtime-client';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { applyChatEvent, createChatStore, type ChatState } from './chat-store';
 
@@ -9,9 +10,7 @@ import { applyChatEvent, createChatStore, type ChatState } from './chat-store';
  * tiles never wake up for playback or presence changes they do not show.
  */
 
-export type ConnectionStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed';
-/** Why a closed connection will not come back on its own. */
-export type CloseReason = 'left' | 'removed' | 'forbidden';
+export type { CloseReason, ConnectionStatus } from '@watchalong/realtime-client';
 
 export interface Presence {
   displayName: string;

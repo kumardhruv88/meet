@@ -1,10 +1,22 @@
 'use client';
 
 import { parseSource } from '@watchalong/protocol';
-import { Clapperboard, Film, Link2, Loader2, MonitorUp, Play, Radio, X } from 'lucide-react';
+import {
+  Clapperboard,
+  Film,
+  Link2,
+  Loader2,
+  MonitorUp,
+  Play,
+  Puzzle,
+  Radio,
+  Tv,
+  X,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../../lib/api';
+import { EXTENSION_URL, useExtension } from '../../lib/extension';
 import { useSession } from '../../lib/session';
 import { RealtimeError } from '../../realtime/client';
 import { useRealtime } from '../../realtime/provider';
@@ -18,6 +30,13 @@ type Resolved =
       title: string | null;
       channel: string | null;
       thumbnail: string;
+    }
+  | {
+      kind: 'sync';
+      site: string;
+      siteName: string;
+      mediaId: string;
+      watchUrl: string;
     }
   | {
       kind: 'direct';
@@ -48,9 +67,15 @@ export function WatchSheet({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const parsed = parseSource(link);
+  const extension = useExtension() !== null;
 
   // Look the video up as soon as the link is recognizable.
-  const lookup = parsed.kind === 'youtube' || parsed.kind === 'direct' ? link.trim() : null;
+  const lookup =
+    parsed.kind === 'youtube' ||
+    parsed.kind === 'direct' ||
+    (parsed.kind === 'share' && parsed.sync !== null)
+      ? link.trim()
+      : null;
   useEffect(() => {
     if (lookup === null) return;
     const controller = new AbortController();
@@ -85,7 +110,11 @@ export function WatchSheet({
         'sync.cmd',
         current.kind === 'youtube'
           ? { op: 'load', mediaId: current.mediaId }
-          : { op: 'load', mediaId: current.mediaId, src: current.src },
+          : {
+              op: 'load',
+              mediaId: current.mediaId,
+              src: current.kind === 'sync' ? current.watchUrl : current.src,
+            },
       );
       // Everyone starts together after a 3-second countdown.
       await send('sync.cmd', {
@@ -152,7 +181,43 @@ export function WatchSheet({
           </p>
         ) : null}
 
-        {current !== null ? (
+        {current?.kind === 'sync' ? (
+          <div className="mt-3 rounded-[12px] bg-white/[0.04] p-3">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#ff4545]/40 to-[#3a1418]">
+                <Tv aria-hidden className="size-5 text-white" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium">
+                  {t('ext_syncTitle', { site: current.siteName })}
+                </p>
+                <p className="mt-0.5 text-[12px] text-fg-3">{t('ext_syncHint')}</p>
+              </div>
+            </div>
+            {extension ? null : (
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3 text-[12px] text-fg-2">
+                <Puzzle aria-hidden className="size-4 text-accent" />
+                <span className="flex-1">{t('ext_neededShort')}</span>
+                <a
+                  href={EXTENSION_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-[8px] bg-white/10 px-3 py-1.5 text-fg-1 hover:bg-white/15"
+                >
+                  {t('ext_get')}
+                </a>
+                <button
+                  type="button"
+                  onClick={onShareInstead}
+                  className="flex items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-fg-1 hover:bg-white/10"
+                >
+                  <MonitorUp aria-hidden className="size-4" />
+                  {t('share_movie')}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : current !== null ? (
           <div className="mt-3 flex gap-3 rounded-[12px] bg-white/[0.04] p-2">
             {current.thumbnail === null ? (
               <div className="grid aspect-video w-32 shrink-0 place-items-center rounded-[8px] bg-gradient-to-br from-[#ff4545]/30 via-[#3a1418] to-black">
@@ -185,7 +250,7 @@ export function WatchSheet({
           </div>
         ) : null}
 
-        {parsed.kind === 'share' ? (
+        {parsed.kind === 'share' && parsed.sync === null ? (
           <div className="mt-3 rounded-[12px] bg-white/[0.04] p-3 text-[13px] text-fg-2">
             <p>{t('watch_useShare', { site: parsed.site })}</p>
             <button

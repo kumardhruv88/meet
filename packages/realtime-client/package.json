@@ -1,0 +1,35 @@
+{
+  "name": "@watchalong/realtime-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed, reconnecting WebSocket client for the room channel, shared by the web app and the browser extension.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@watchalong/protocol": "workspace:*",
+    "@watchalong/sync-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "fast-check": "^5.0.0"
+  }
+}

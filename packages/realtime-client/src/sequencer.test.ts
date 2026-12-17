@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MAX_HELD, Sequencer } from './sequencer';
+import { MAX_HELD, Sequencer } from './sequencer.js';
 
 const ev = (seq?: number) => ({ seq, name: `e${String(seq)}` });
 const seqs = (ms: { seq?: number | undefined }[]) => ms.map((m) => m.seq);

@@ -234,6 +234,28 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  apps/extension:
+    dependencies:
+      '@watchalong/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@watchalong/realtime-client':
+        specifier: workspace:*
+        version: link:../../packages/realtime-client
+      '@watchalong/sync-engine':
+        specifier: workspace:*
+        version: link:../../packages/sync-engine
+    devDependencies:
+      '@types/chrome':
+        specifier: ^0.3.10
+        version: 0.3.10
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      jsdom:
+        specifier: ^29.1.1
+        version: 29.1.1
+
   apps/web:
     dependencies:
       '@livekit/components-react':
@@ -245,6 +267,9 @@ importers:
       '@watchalong/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@watchalong/realtime-client':
+        specifier: workspace:*
+        version: link:../../packages/realtime-client
       '@watchalong/sync-engine':
         specifier: workspace:*
         version: link:../../packages/sync-engine
@@ -387,6 +412,19 @@ importers:
       '@watchalong/sync-engine':
         specifier: workspace:*
         version: link:../sync-engine
+      fast-check:
+        specifier: ^5.0.0
+        version: 5.0.0
+
+  packages/realtime-client:
+    dependencies:
+      '@watchalong/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@watchalong/sync-engine':
+        specifier: workspace:*
+        version: link:../sync-engine
+    devDependencies:
       fast-check:
         specifier: ^5.0.0
         version: 5.0.0
@@ -3378,6 +3416,9 @@ packages:
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
+  '@types/chrome@0.3.10':
+    resolution: {integrity: sha512-hDbSZEGS5M89m2NiUliZNYjaLE9f2cKuJnjlk3gVMwtvTNvPA3xm3K8t0Pa6V5X9xsrvqJz3A5lGqUdaccoslw==}
+
   '@types/d3-array@3.0.3':
     resolution: {integrity: sha512-Reoy+pKnvsksN0lQUlcH6dOGjRZ/3WRwXR//m+/8lt1BXeI4xyaUZoqULNjyXXRuh0Mj4LNpkCvhUpQlY3X5xQ==}
 
@@ -3422,6 +3463,9 @@ packages:
 
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
+
+  '@types/har-format@1.2.16':
+    resolution: {integrity: sha512-fluxdy7ryD3MV6h8pTfTYpy/xQzCFC7m89nOH9y94cNqJ1mDIDPut7MnRHI3F6qRmh/cT2fUjG1MLdCNb4hE9A==}
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
@@ -8132,6 +8176,10 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
+  '@types/chrome@0.3.10':
+    dependencies:
+      '@types/har-format': 1.2.16
+
   '@types/d3-array@3.0.3': {}
 
   '@types/d3-color@3.1.0': {}
@@ -8169,6 +8217,8 @@ snapshots:
   '@types/estree@1.0.11': {}
 
   '@types/geojson@7946.0.16': {}
+
+  '@types/har-format@1.2.16': {}
 
   '@types/json-schema@7.0.15': {}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource, youtubeIdOf } from './sources.js';
+import { parseSource, syncSiteOf, syncTargetOf, youtubeIdOf } from './sources.js';
 
 describe('parseSource', () => {
   it.each([
@@ -32,12 +32,37 @@ describe('parseSource', () => {
     expect(parseSource('http://cdn.example.com/a.mp4')).toEqual({ kind: 'unknown' });
   });
 
+  it('names the synced title behind streaming pages', () => {
+    expect(syncTargetOf('https://www.hotstar.com/in/shows/x/1260012345/watch')?.mediaId).toBe(
+      'hotstar:1260012345',
+    );
+    expect(syncTargetOf('https://www.primevideo.com/detail/0ABCDEF.12/ref=x')?.mediaId).toBe(
+      'prime:0ABCDEF.12',
+    );
+    expect(syncTargetOf('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=4')?.watchUrl).toBe(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    );
+    expect(syncTargetOf('https://www.netflix.com/browse')).toBeNull();
+    expect(syncTargetOf('http://www.netflix.com/watch/1234567')).toBeNull();
+    expect(syncSiteOf('netflix:81234567')?.name).toBe('Netflix');
+    expect(syncSiteOf('yt:dQw4w9WgXcQ')).toBeNull();
+  });
+
   it('points paid streaming sites to Cinema share and rejects the rest', () => {
-    expect(parseSource('https://www.netflix.com/watch/81234567')).toEqual({
+    expect(parseSource('https://www.netflix.com/watch/81234567?trackId=1')).toEqual({
       kind: 'share',
       site: 'Netflix',
+      sync: {
+        site: 'netflix',
+        mediaId: 'netflix:81234567',
+        watchUrl: 'https://www.netflix.com/watch/81234567',
+      },
     });
-    expect(parseSource('hotstar.com/in/movies/x')).toEqual({ kind: 'share', site: 'JioHotstar' });
+    expect(parseSource('hotstar.com/in/movies/x')).toEqual({
+      kind: 'share',
+      site: 'JioHotstar',
+      sync: null,
+    });
     for (const bad of [
       '',
       'not a url',

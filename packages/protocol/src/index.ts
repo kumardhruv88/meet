@@ -40,5 +40,5 @@ export {
   encodeServerMessage,
 } from './codec.js';
 export type { DecodeResult } from './codec.js';
-export { parseSource, youtubeIdOf } from './sources.js';
-export type { ParsedSource } from './sources.js';
+export { SYNC_SITES, parseSource, syncSiteOf, syncTargetOf, youtubeIdOf } from './sources.js';
+export type { ParsedSource, SyncSite, SyncTarget } from './sources.js';

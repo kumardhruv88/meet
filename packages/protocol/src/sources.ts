@@ -23,8 +23,133 @@ export type ParsedSource =
       /** File name, for a title. */
       name: string;
     }
-  | { kind: 'share'; site: string }
+  | {
+      kind: 'share';
+      site: string;
+      /** Set when the WatchAlong extension can keep this site in sync. */
+      sync: SyncTarget | null;
+    }
   | { kind: 'unknown' };
+
+/** A title on a streaming site that every member opens in their own account. */
+export interface SyncTarget {
+  /** Registry key (`netflix`, `prime`, …), also the adapter the extension uses. */
+  site: string;
+  /** Room media id, e.g. `netflix:81234567`. */
+  mediaId: string;
+  /** Canonical page to open, without tracking parameters. */
+  watchUrl: string;
+}
+
+export interface SyncSite {
+  key: string;
+  name: string;
+  hosts: RegExp;
+  /** The title id inside a page URL, or null on pages that are not a player. */
+  idOf: (url: URL) => string | null;
+}
+
+const SAFE_ID = /^[A-Za-z0-9._~-]{1,128}$/;
+const lastNumeric = (url: URL): string | null =>
+  url.pathname
+    .split('/')
+    .filter(Boolean)
+    .reverse()
+    .map((part) => /(\d{5,})$/.exec(part)?.[1])
+    .find((id) => id !== undefined) ?? null;
+const pathMatch =
+  (pattern: RegExp) =>
+  (url: URL): string | null =>
+    pattern.exec(url.pathname)?.[1] ?? null;
+
+/**
+ * Sites the extension syncs by driving each member's own player (docs/03
+ * Mode A): nothing is captured, everyone streams from their own account.
+ * Keys are stable: they name the extension adapter and the remote kill switch.
+ */
+export const SYNC_SITES: readonly SyncSite[] = [
+  {
+    key: 'youtube',
+    name: 'YouTube',
+    hosts: /^(www\.|m\.|music\.)?youtube\.com$/,
+    idOf: (url) => {
+      const v = url.searchParams.get('v');
+      return v !== null && YT_ID.test(v) ? v : null;
+    },
+  },
+  {
+    key: 'netflix',
+    name: 'Netflix',
+    hosts: /(^|\.)netflix\.com$/,
+    idOf: pathMatch(/\/watch\/(\d+)/),
+  },
+  {
+    key: 'prime',
+    name: 'Prime Video',
+    hosts: /(^|\.)(primevideo\.com|amazon\.[a-z.]+)$/,
+    idOf: pathMatch(/\/(?:detail|dp)\/([A-Za-z0-9.]+)/),
+  },
+  {
+    key: 'hotstar',
+    name: 'JioHotstar',
+    hosts: /(^|\.)(hotstar|jiocinema)\.com$/,
+    idOf: lastNumeric,
+  },
+  {
+    key: 'disney',
+    name: 'Disney+',
+    hosts: /(^|\.)disneyplus\.com$/,
+    idOf: pathMatch(/\/(?:video|play)\/([\w-]+)/),
+  },
+  {
+    key: 'crunchyroll',
+    name: 'Crunchyroll',
+    hosts: /(^|\.)crunchyroll\.com$/,
+    idOf: pathMatch(/\/watch\/([A-Z0-9]+)/),
+  },
+  { key: 'hulu', name: 'Hulu', hosts: /(^|\.)hulu\.com$/, idOf: pathMatch(/\/watch\/([\w-]+)/) },
+  {
+    key: 'max',
+    name: 'Max',
+    hosts: /(^|\.)max\.com$/,
+    idOf: pathMatch(/\/video\/watch\/([\w-]+)/),
+  },
+  { key: 'sonyliv', name: 'SonyLIV', hosts: /(^|\.)sonyliv\.com$/, idOf: lastNumeric },
+  {
+    key: 'zee5',
+    name: 'ZEE5',
+    hosts: /(^|\.)zee5\.com$/,
+    idOf: pathMatch(/\/([0-9]-[0-9]-[\w]+)\/?$/),
+  },
+  { key: 'twitch', name: 'Twitch', hosts: /(^|\.)twitch\.tv$/, idOf: pathMatch(/\/videos\/(\d+)/) },
+  { key: 'vimeo', name: 'Vimeo', hosts: /(^|\.)vimeo\.com$/, idOf: pathMatch(/^\/(\d+)/) },
+];
+
+/** The synced title behind a page URL, if the extension supports that page. */
+export function syncTargetOf(href: string): SyncTarget | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  const host = url.hostname.toLowerCase();
+  const site = SYNC_SITES.find((s) => s.hosts.test(host));
+  const id = site?.idOf(url) ?? null;
+  if (site === undefined || id === null || !SAFE_ID.test(id)) return null;
+  const watchUrl =
+    site.key === 'youtube'
+      ? `https://www.youtube.com/watch?v=${id}`
+      : `${url.origin}${url.pathname}`;
+  return { site: site.key, mediaId: `${site.key}:${id}`, watchUrl };
+}
+
+/** The sync site a room media id belongs to (`netflix:…` → Netflix). */
+export function syncSiteOf(mediaId: string | null | undefined): SyncSite | null {
+  const key = mediaId?.split(':', 1)[0];
+  return SYNC_SITES.find((s) => s.key === key) ?? null;
+}
 
 const DIRECT_EXT = /\.(mp4|m4v|webm|mov|ogv|ogg|mkv|m3u8)$/i;
 
@@ -110,7 +235,13 @@ export function parseSource(input: string): ParsedSource {
           : null;
     return found ?? { kind: 'unknown' };
   }
-  for (const [pattern, site] of SHARE_SITES) if (pattern.test(host)) return { kind: 'share', site };
+  for (const [pattern, site] of SHARE_SITES)
+    if (pattern.test(host))
+      return {
+        kind: 'share',
+        site,
+        sync: url.protocol === 'https:' ? syncTargetOf(url.href) : null,
+      };
   const ext = DIRECT_EXT.exec(url.pathname);
   if (ext !== null && url.protocol === 'https:') {
     url.hash = '';

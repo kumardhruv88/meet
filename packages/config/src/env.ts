@@ -87,6 +87,17 @@ const envSchema = z
 
     TMDB_API_KEY: z.string().min(1).optional(),
     OMDB_API_KEY: z.string().min(1).optional(),
+
+    /** Remote kill switch: comma-separated extension adapters to turn off (e.g. `netflix,prime`). */
+    EXTENSION_DISABLED_SITES: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean),
+      ),
   })
   .superRefine((env, ctx) => {
     const production = env.NODE_ENV === 'production';

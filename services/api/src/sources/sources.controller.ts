@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common';
-import { parseSource } from '@watchalong/protocol';
+import type { Env } from '@watchalong/config';
+import { parseSource, SYNC_SITES } from '@watchalong/protocol';
 import { z } from 'zod';
 import type { FetchFn } from '../auth/oauth.js';
 import { AuthGuard } from '../auth/guards.js';
@@ -7,7 +8,7 @@ import { fail } from '../common/http.js';
 import { RateLimit } from '../common/rate-limit.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { KeyValueStore } from '../kv.js';
-import { FETCH, KV } from '../tokens.js';
+import { ENV, FETCH, KV } from '../tokens.js';
 
 const ResolveQuery = z.object({ url: z.string().trim().min(1).max(2048) });
 const CACHE_SECONDS = 24 * 60 * 60;
@@ -21,6 +22,13 @@ export type ResolvedSource =
       title: string | null;
       channel: string | null;
       thumbnail: string;
+    }
+  | {
+      kind: 'sync';
+      site: string;
+      siteName: string;
+      mediaId: string;
+      watchUrl: string;
     }
   | {
       kind: 'direct';
@@ -38,17 +46,40 @@ export type ResolvedSource =
  * streaming sites are pointed to Cinema share.
  */
 @Controller('v1/sources')
-@UseGuards(AuthGuard)
 export class SourcesController {
   constructor(
     @Inject(KV) private readonly kv: KeyValueStore,
     @Inject(FETCH) private readonly fetchFn: FetchFn,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
+  /**
+   * `GET /v1/sources/sites` (docs/06 §7): which extension adapters are on. A
+   * broken site is switched off here, without waiting for a store review.
+   */
+  @Get('sites')
+  sites() {
+    const off = new Set(this.env.EXTENSION_DISABLED_SITES);
+    return {
+      sites: SYNC_SITES.map((s) => ({ key: s.key, name: s.name, enabled: !off.has(s.key) })),
+    };
+  }
+
   @Get('resolve')
+  @UseGuards(AuthGuard)
   @RateLimit({ scope: 'sources.resolve', limit: 60, windowSeconds: 60, by: 'user' })
   async resolve(@Query(new ZodValidationPipe(ResolveQuery)) query: z.infer<typeof ResolveQuery>) {
     const source = parseSource(query.url);
+    if (source.kind === 'share' && source.sync !== null) {
+      const sync: ResolvedSource = {
+        kind: 'sync',
+        site: source.sync.site,
+        siteName: source.site,
+        mediaId: source.sync.mediaId,
+        watchUrl: source.sync.watchUrl,
+      };
+      return sync;
+    }
     if (source.kind === 'share')
       fail(
         'VALIDATION_FAILED',

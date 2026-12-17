@@ -1,8 +1,8 @@
 import type { ServerMessage } from '@watchalong/protocol';
 import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { joined, snapshot, socketFactory } from '../test/fake-socket';
-import { CLOSE, RealtimeClient, RealtimeError, type RealtimeConfig } from './client';
+import { joined, snapshot, socketFactory } from './testing.js';
+import { CLOSE, RealtimeClient, RealtimeError, type RealtimeConfig } from './client.js';
 
 const URL_BASE = 'ws://api.test/v1/ws';
 

@@ -17,13 +17,19 @@ export default defineConfig({
         '**/*.stories.tsx',
         '**/src/generated/**',
         '**/seed.ts',
-        'packages/db/src/testing.ts',
+        'packages/*/src/testing.ts',
         // Adapters to real services (Redis, SMTP, Postgres pool): smoke-tested against
         // the live services; their logic is covered through the in-memory versions.
         '**/redis-*.ts',
         '**/livekit-admin.ts',
         '**/mailer.ts',
         'packages/db/src/client.ts',
+        // Thin wrappers over <video> and the YouTube iframe: only a real browser plays
+        // media, so the watch journeys cover them, not jsdom.
+        'apps/web/src/lib/players.ts',
+        // The extension's own code: Chrome APIs on live streaming sites (its sync logic
+        // is unit-tested; the rest is checked by hand per release, docs/14).
+        'apps/extension/src/**',
       ],
       reporter: ['text', 'html', 'lcov'],
       // Per area (docs/14 §1). Packages and services hold the original bar; web logic

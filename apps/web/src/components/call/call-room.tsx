@@ -26,6 +26,7 @@ import { Link } from '../../i18n/navigation';
 import type { PublicUser } from '../../lib/api';
 import { canModerate, formatDuration, isRole, type Role } from '../../lib/call';
 import type { DevicePrefs } from '../../lib/devices';
+import { useExtensionLink } from '../../lib/extension';
 import { useSession } from '../../lib/session';
 import type { Ticket } from '../../realtime/client';
 import {
@@ -72,6 +73,13 @@ export function CallRoom({
     () => request<Ticket>(`/v1/rooms/${slug}/ticket`, { method: 'POST' }),
     [request, slug],
   );
+  // Streaming tabs (through the extension) join the room alongside this call.
+  useExtensionLink({
+    slug,
+    title: join.room.name,
+    me: session.status === 'signedIn' ? session.user.id : null,
+    getTicket,
+  });
 
   // Created once per join: LiveKitRoom reconnects if this object changes.
   const options = useMemo<RoomOptions>(
