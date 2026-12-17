@@ -14,6 +14,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { DUCKED_VOLUME } from '../../lib/cinema';
 import { Avatar } from '../home/panel';
+import { SubtitleOverlay } from './local-file';
 import { ParticipantTile } from './participant-tile';
 
 const MAX_BUBBLES = 6;
@@ -73,6 +74,7 @@ export function CinemaStage({
       onDoubleClick={toggleFullscreen}
     >
       <ParticipantTile trackRef={screen} />
+      <SubtitleOverlay sharerIsLocal={sharer.isLocal} />
 
       {showCams ? <CamBubbles cameras={cameras} /> : null}
 

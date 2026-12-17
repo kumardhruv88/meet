@@ -2,10 +2,11 @@
 
 import { useLocalParticipant } from '@livekit/components-react';
 import { Track } from 'livekit-client';
-import { Clapperboard, Info, Monitor, MonitorX, VolumeX, X } from 'lucide-react';
+import { Clapperboard, FileVideo, Info, Monitor, MonitorX, VolumeX, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { canShareAudio, SHARE_PRESETS, type ShareMode } from '../../lib/cinema';
+import { canPlayLocalFile, VIDEO_FILE_ACCEPT } from './local-file';
 
 /**
  * Starting and stopping a share. Opening the sheet asks what is being shared,
@@ -69,9 +70,22 @@ export function useCinemaShare(onDeviceError: () => void) {
 
 export type CinemaShare = ReturnType<typeof useCinemaShare>;
 
-export function ShareSheet({ share, onClose }: { share: CinemaShare; onClose: () => void }) {
+export function ShareSheet({
+  share,
+  onClose,
+  onFile,
+  fileActive,
+}: {
+  share: CinemaShare;
+  onClose: () => void;
+  /** Play a video file from this computer for everyone. */
+  onFile: (file: File) => void;
+  fileActive: boolean;
+}) {
   const t = useTranslations('call');
   const audioOk = canShareAudio();
+  const fileOk = canPlayLocalFile();
+  const fileRef = useRef<HTMLInputElement>(null);
   const choose = (mode: ShareMode) => {
     onClose();
     void share.start(mode);
@@ -131,6 +145,32 @@ export function ShareSheet({ share, onClose }: { share: CinemaShare; onClose: ()
             <span className="mt-0.5 block text-[12px] text-fg-2">{t('share_screenHint')}</span>
           </span>
         </button>
+        {fileOk ? (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept={VIDEO_FILE_ACCEPT}
+              className="hidden"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = '';
+                if (picked === undefined) return;
+                onClose();
+                onFile(picked);
+              }}
+            />
+            <button type="button" className={option} onClick={() => fileRef.current?.click()}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-white/10">
+                <FileVideo aria-hidden className="size-5" />
+              </span>
+              <span>
+                <span className="block text-sm font-medium">{t('file_title')}</span>
+                <span className="mt-0.5 block text-[12px] text-fg-2">{t('file_hint')}</span>
+              </span>
+            </button>
+          </>
+        ) : null}
       </div>
       <ul className="mt-3 flex flex-col gap-1.5 text-[12px] text-fg-2">
         <li className="flex gap-2">
@@ -146,7 +186,7 @@ export function ShareSheet({ share, onClose }: { share: CinemaShare; onClose: ()
           {t('share_tipBlack')}
         </li>
       </ul>
-      {share.active ? (
+      {share.active && !fileActive ? (
         <button
           type="button"
           onClick={() => {

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { LocalFileBar, useLocalFile } from './local-file';
 import { ShareSheet, SilentShareWarning, useCinemaShare } from './share-sheet';
 import type { ViewMode } from './stage';
 import { WatchSheet } from './watch-sheet';
@@ -103,6 +104,9 @@ export function ControlBar({
   const cam = useTrackToggle({ source: Track.Source.Camera, onDeviceError });
   // Tab, window or system audio comes along, so everyone hears the movie being shared.
   const share = useCinemaShare(onDeviceError);
+  // A movie from this computer, streamed to the room with optional subtitles.
+  const [fileError, setFileError] = useState<string | null>(null);
+  const localFile = useLocalFile(setFileError);
   const [shareSheet, setShareSheet] = useState(false);
   const [watchSheet, setWatchSheet] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -112,11 +116,35 @@ export function ControlBar({
       {shareSheet ? (
         <ShareSheet
           share={share}
+          fileActive={localFile.active}
+          onFile={(file) => {
+            setFileError(null);
+            void localFile.start(file);
+          }}
           onClose={() => {
             setShareSheet(false);
           }}
         />
       ) : null}
+      {shareSheet || watchSheet ? null : <LocalFileBar file={localFile} />}
+      {fileError === null ? null : (
+        <p
+          role="alert"
+          className="absolute bottom-16 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-black/85 py-1.5 pl-4 pr-1.5 text-[12px] text-white"
+        >
+          {fileError}
+          <button
+            type="button"
+            aria-label={t('close')}
+            onClick={() => {
+              setFileError(null);
+            }}
+            className="grid size-6 place-items-center rounded-full hover:bg-white/15"
+          >
+            ×
+          </button>
+        </p>
+      )}
       <SilentShareWarning share={share} />
       {watchSheet ? (
         <WatchSheet
@@ -171,7 +199,7 @@ export function ControlBar({
           label={share.active ? t('shareStop') : t('shareStart')}
           pressed={share.active || shareSheet}
           tone={share.active ? 'active' : 'idle'}
-          disabled={share.pending}
+          disabled={share.pending || localFile.pending}
           onClick={() => {
             setWatchSheet(false);
             setShareSheet((v) => !v);
