@@ -26,11 +26,11 @@ export function AppHeader() {
       {state.status === 'signedIn' ? (
         <div className="flex items-center gap-2">
           <Link
-            href="/explore"
+            href="/discover"
             className="mr-1 flex h-9 items-center gap-2 rounded-full px-3 text-sm text-fg-2 transition-colors hover:bg-white/10 hover:text-fg-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <Compass aria-hidden className="size-4" />
-            <span className="hidden sm:inline">{tn('explore')}</span>
+            <span className="hidden sm:inline">{tn('discover')}</span>
           </Link>
           <Link
             href="/lists"

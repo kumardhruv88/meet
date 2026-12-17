@@ -56,7 +56,7 @@ export function TitleView({ titleKey }: { titleKey: string }) {
           <p role="alert" className="mt-3 text-fg-2">
             {load.message}
           </p>
-          <Link href="/explore" className="mt-4 inline-block text-sm text-accent hover:underline">
+          <Link href="/discover" className="mt-4 inline-block text-sm text-accent hover:underline">
             {t('backToExplore')}
           </Link>
         </div>
@@ -92,7 +92,7 @@ function TitleBody({ title }: { title: Title }) {
         <div className="absolute inset-0 bg-gradient-to-t from-[#0f0708] via-[#0f0708]/55 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0f0708]/80 via-transparent to-transparent" />
         <Link
-          href="/explore"
+          href="/discover"
           className="absolute left-5 top-5 flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1.5 text-[13px] text-white backdrop-blur hover:bg-black/70 sm:left-8"
         >
           <ArrowLeft aria-hidden className="size-4" />

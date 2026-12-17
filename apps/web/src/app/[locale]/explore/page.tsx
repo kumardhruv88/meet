@@ -1,19 +1,7 @@
-import type { Metadata } from 'next';
-import { ExploreView } from '../../../components/catalog/explore-view';
-import { AppHeader } from '../../../components/home/app-header';
-import { RequireAuth } from '../../../components/require-auth';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Explore', robots: { index: false } };
-
-export default function ExplorePage() {
-  return (
-    <div className="wa-stage min-h-dvh">
-      <AppHeader />
-      <main id="main" className="mx-auto max-w-6xl px-5 pb-24 pt-6 sm:px-8 sm:pt-8">
-        <RequireAuth>
-          <ExploreView />
-        </RequireAuth>
-      </main>
-    </div>
-  );
+/** Explore grew into Discover; old links keep working. */
+export default async function ExplorePage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  redirect(`/${locale}/discover`);
 }

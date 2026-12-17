@@ -57,7 +57,7 @@ export function ListsView() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{t('title')}</h1>
         </div>
         <Link
-          href="/explore"
+          href="/discover"
           className="flex h-10 items-center gap-2 rounded-full border border-white/15 px-4 text-sm text-fg-2 transition-colors hover:bg-white/10 hover:text-fg-1"
         >
           <Compass aria-hidden className="size-4" />
@@ -376,7 +376,7 @@ function EmptyList({ filtered }: { filtered: boolean }) {
         <>
           <p className="mt-1 text-sm text-fg-3">{t('emptyHint')}</p>
           <Link
-            href="/explore"
+            href="/discover"
             className="mt-5 inline-flex h-10 items-center gap-2 rounded-[10px] bg-accent-solid px-4 text-sm font-semibold text-white hover:bg-accent-solid-hover"
           >
             <Compass aria-hidden className="size-4" />
