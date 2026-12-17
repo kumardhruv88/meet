@@ -4,6 +4,8 @@ import { CatalogService } from './catalog/catalog.service.js';
 import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/chat.service.js';
 import { RealtimeGateway } from './realtime/gateway.js';
+import { RecsController } from './recs/recs.controller.js';
+import { RecsService } from './recs/recs.service.js';
 import { SyncService } from './realtime/sync.service.js';
 import { RoomsController } from './rooms/rooms.controller.js';
 import { RoomsService } from './rooms/rooms.service.js';
@@ -24,6 +26,7 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     CatalogController,
     DiscoverController,
     WatchlistController,
+    RecsController,
   ],
   providers: [
     UsersService,
@@ -34,6 +37,7 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     RealtimeGateway,
     CatalogService,
     WatchlistService,
+    RecsService,
   ],
 })
 export class FeaturesModule {}

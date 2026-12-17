@@ -1,0 +1,118 @@
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { loadEnv } from '@watchalong/config';
+import { createTestDb, type TestDb } from '@watchalong/db/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestApp } from '../test/app.js';
+import { actAs } from '../test/session.js';
+import { MATRIX } from '../test/tmdb-fixtures.js';
+
+let testDb: TestDb;
+let app: NestFastifyApplication;
+
+const movie = (id: number, title: string, overview: string, year = '2003-05-15') => ({
+  ...MATRIX,
+  id,
+  title,
+  overview,
+  release_date: year,
+});
+const RELOADED = movie(
+  604,
+  'The Matrix Reloaded',
+  'Neo and the hackers fight the machines inside the simulation',
+);
+const ROMCOM = movie(
+  901,
+  'Paris Kitchen',
+  'A chef falls in love while cooking in a small Paris bistro',
+  '2003-01-01',
+);
+const REVOLUTIONS = movie(
+  605,
+  'The Matrix Revolutions',
+  'The war against the machines and the simulation ends',
+);
+
+const fetchFn = vi.fn((url: string | URL | Request) => {
+  const href = url instanceof Request ? url.url : url.toString();
+  if (href.includes('/movie/603/recommendations'))
+    return Promise.resolve(Response.json({ results: [RELOADED, MATRIX] }));
+  if (href.includes('/movie/603?')) return Promise.resolve(Response.json(MATRIX));
+  if (href.includes('/trending/movie/week'))
+    return Promise.resolve(Response.json({ results: [ROMCOM, REVOLUTIONS, MATRIX] }));
+  if (href.includes('/movie/top_rated') || href.includes('/movie/popular'))
+    return Promise.resolve(Response.json({ results: [ROMCOM] }));
+  return Promise.resolve(new Response('{}', { status: 404 }));
+});
+
+beforeAll(async () => {
+  testDb = await createTestDb();
+  const env = loadEnv({
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgresql://user:pass@localhost:5432/test',
+    REDIS_URL: 'redis://localhost:6379',
+    TMDB_API_KEY: 'test-key',
+  });
+  app = await createTestApp(testDb.db, [], env, { fetch: fetchFn });
+});
+afterAll(async () => {
+  await app.close();
+  await testDb.close();
+});
+beforeEach(async () => {
+  await testDb.reset();
+});
+
+interface Rec {
+  key: string;
+  reason: { kind: string; name?: string };
+}
+
+describe('recommendations', () => {
+  it('starts popular, learns from feedback and explains picks', async () => {
+    const me = await actAs(app, testDb.db, 'viewer');
+    const cold = (await me.call('GET', '/v1/discover/for-you?region=in')).json<{
+      results: Rec[];
+    }>();
+    expect(cold.results.map((r) => r.key)).toContain('movie-603');
+    expect(cold.results.every((r) => r.reason.kind !== 'because')).toBe(true);
+
+    const up = await me.call('PUT', '/v1/feedback', { titleKey: 'movie-603', signal: 'up' });
+    expect(up.json()).toEqual({ signals: ['up'] });
+    expect((await me.call('GET', '/v1/feedback?title=movie-603')).json()).toEqual({
+      signals: ['up'],
+    });
+    expect((await me.call('GET', '/v1/feedback?title=movie-1')).json()).toEqual({ signals: [] });
+
+    const warm = (await me.call('GET', '/v1/discover/for-you?region=in')).json<{
+      results: Rec[];
+    }>();
+    const keys = warm.results.map((r) => r.key);
+    // The liked title itself is gone; a sequel leads, and MMR mixes in something different
+    // before the second near-identical sequel.
+    expect(keys).not.toContain('movie-603');
+    expect(['movie-604', 'movie-605']).toContain(keys[0]);
+    expect(keys[1]).toBe('movie-901');
+    expect(warm.results.find((r) => r.key === 'movie-604')?.reason).toEqual({
+      kind: 'because',
+      name: 'The Matrix',
+    });
+
+    await me.call('PUT', '/v1/feedback', { titleKey: 'movie-603', signal: 'up', on: false });
+    expect((await me.call('DELETE', '/v1/feedback')).json()).toEqual({ removed: 0 });
+    const bad = await me.call('PUT', '/v1/feedback', { titleKey: 'movie-603', signal: 'meh' });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it('recommends for a room, to members only', async () => {
+    const host = await actAs(app, testDb.db, 'host');
+    const { slug } = (await host.call('POST', '/v1/rooms', { name: 'R' })).json<{ slug: string }>();
+    await host.call('POST', `/v1/rooms/${slug}/join`);
+    await host.call('PUT', '/v1/feedback', { titleKey: 'movie-603', signal: 'up' });
+    const recs = await host.call('GET', `/v1/rooms/${slug}/recommendations`);
+    expect(recs.statusCode).toBe(200);
+    expect(recs.json<{ results: Rec[] }>().results.length).toBeGreaterThan(0);
+    const outsider = await actAs(app, testDb.db, 'outsider');
+    expect((await outsider.call('GET', `/v1/rooms/${slug}/recommendations`)).statusCode).toBe(403);
+  });
+});

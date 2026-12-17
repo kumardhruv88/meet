@@ -7,6 +7,8 @@ allowBuilds:
   '@swc/core': false
   '@prisma/engines': true
   esbuild: true
+  onnxruntime-node: false
+  protobufjs: false
   prisma: true
 minimumReleaseAgeExclude:
   - fast-check@5.0.0

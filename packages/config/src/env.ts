@@ -87,6 +87,10 @@ const envSchema = z
 
     TMDB_API_KEY: z.string().min(1).optional(),
     OMDB_API_KEY: z.string().min(1).optional(),
+    /** Recommendation embeddings: local MiniLM (default) or the hashing fallback. */
+    RECS_EMBEDDER: z.enum(['minilm', 'hash']).optional(),
+    /** Where the MiniLM model is cached after its first download. */
+    RECS_MODEL_DIR: z.string().min(1).optional(),
 
     /** Remote kill switch: comma-separated extension adapters to turn off (e.g. `netflix,prime`). */
     EXTENSION_DISABLED_SITES: z

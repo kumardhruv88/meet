@@ -20,6 +20,7 @@
     "@fastify/helmet": "^13.2.1",
     "@fastify/multipart": "^10.1.10",
     "@fastify/websocket": "^11.3.8",
+    "@huggingface/transformers": "^4.3.2",
     "@nestjs/common": "^12.7.2",
     "@nestjs/core": "^12.7.2",
     "@nestjs/platform-fastify": "^12.7.2",

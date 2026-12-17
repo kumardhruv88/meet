@@ -334,6 +334,20 @@ export class TmdbClient {
     return (body.results ?? []).flatMap((r) => toSummary(r, type) ?? []);
   }
 
+  /** TMDB's "more like this" for one title. */
+  async recommendations(
+    type: 'movie' | 'tv',
+    id: number,
+    language = 'en-US',
+  ): Promise<TitleSummary[]> {
+    const body = await this.get<{ results?: TmdbListItem[] }>(
+      `/${type}/${String(id)}/recommendations`,
+      { language, page: '1' },
+      LIST_CACHE_SECONDS,
+    );
+    return (body.results ?? []).flatMap((r) => toSummary(r, type) ?? []);
+  }
+
   /** Full details with everything the title page needs, in one request. */
   async details(
     tmdbType: 'movie' | 'tv',

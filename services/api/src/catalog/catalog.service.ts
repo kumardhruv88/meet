@@ -263,6 +263,23 @@ export class CatalogService implements OnModuleInit, OnModuleDestroy {
     return sample(results, 3, random);
   }
 
+  /** Titles like this one (recommendation candidates); empty if TMDB is off or failing. */
+  async similar(key: string): Promise<TitleSummary[]> {
+    const parsed = parseTitleKey(key);
+    if (parsed === null || !this.tmdb.enabled) return [];
+    try {
+      return await this.tmdb.recommendations(parsed.tmdbType, parsed.id);
+    } catch (error) {
+      this.logger.warn({ err: error }, 'TMDB recommendations failed');
+      return [];
+    }
+  }
+
+  /** Whether TMDB is configured (recommendations degrade gracefully without it). */
+  get enabled(): boolean {
+    return this.tmdb.enabled;
+  }
+
   /** A title page: cached row, refreshed from TMDB after a day, with ratings. */
   async title(key: string, region: string, now = new Date()): Promise<TitleView> {
     const parsed = parseTitleKey(key);
