@@ -28,6 +28,18 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     APP_URL: urlWithProtocols(['http:', 'https:'], 'HTTP').default('http://localhost:3000'),
     API_PORT: port.default(4000),
+    /** Public base URL of the API (OAuth callbacks are built from it). */
+    API_URL: urlWithProtocols(['http:', 'https:'], 'HTTP').default('http://localhost:4000'),
+
+    /** ES256 private key (PKCS#8 PEM, `\n` escapes allowed) that signs access tokens.
+     * Optional in development (an ephemeral key is generated); required in production. */
+    JWT_PRIVATE_KEY: z.string().min(1).optional(),
+    /** Salt for hashing client IPs before storage. Required (≥16 chars) in production. */
+    IP_HASH_SALT: z.string().min(1).optional(),
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    GITHUB_CLIENT_ID: z.string().min(1).optional(),
+    GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
 
     /** Pooled connection string, used by the running app. */
     DATABASE_URL: postgresUrl,
@@ -47,6 +59,13 @@ const envSchema = z
 
     SMTP_HOST: z.string().min(1).default('localhost'),
     SMTP_PORT: port.default(1025),
+    /** Implicit TLS (port 465). Mailpit in development needs neither TLS nor auth. */
+    SMTP_SECURE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASS: z.string().min(1).optional(),
     MAIL_FROM: z.string().min(3).default('WatchAlong <no-reply@watchalong.local>'),
     /** Mailpit web UI/API, used in development and tests to read sent emails. */
     MAILPIT_URL: urlWithProtocols(['http:', 'https:'], 'HTTP').default('http://localhost:8025'),
@@ -76,6 +95,20 @@ const envSchema = z
           code: 'custom',
           path: ['LIVEKIT_API_SECRET'],
           message: 'must be at least 32 characters in production',
+        });
+      }
+      if (!env.JWT_PRIVATE_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['JWT_PRIVATE_KEY'],
+          message: 'is required in production',
+        });
+      }
+      if (!env.IP_HASH_SALT || env.IP_HASH_SALT.length < 16) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['IP_HASH_SALT'],
+          message: 'must be at least 16 characters in production',
         });
       }
       if (env.STORAGE_DRIVER === 'fs') {
@@ -109,6 +142,7 @@ const envSchema = z
     // The LiveKit dev server (`livekit-server --dev`) uses these fixed credentials.
     LIVEKIT_API_KEY: env.LIVEKIT_API_KEY ?? 'devkey',
     LIVEKIT_API_SECRET: env.LIVEKIT_API_SECRET ?? 'secret',
+    IP_HASH_SALT: env.IP_HASH_SALT ?? 'dev-only-ip-salt',
   }));
 
 export type Env = Readonly<z.output<typeof envSchema>>;

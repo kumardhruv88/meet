@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import fastifyCookie from '@fastify/cookie';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
@@ -30,6 +31,7 @@ export async function createApp(options: AppModuleOptions): Promise<NestFastifyA
     { bufferLogs: true },
   );
   app.useLogger(app.get(Logger));
+  await app.register(fastifyCookie);
   app.enableShutdownHooks();
 
   const fastify = app.getHttpAdapter().getInstance();

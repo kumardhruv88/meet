@@ -3,6 +3,8 @@ import { createDb } from '@watchalong/db';
 import { Redis } from 'ioredis';
 import { Logger } from 'nestjs-pino';
 import { createApp } from './create-app.js';
+import { redisStore } from './kv.js';
+import { smtpMailer } from './mailer.js';
 import type { ReadinessCheck } from './health/readiness.js';
 
 /** Process entry point: wires real dependencies and starts listening. */
@@ -48,7 +50,13 @@ async function main(): Promise<void> {
     },
   ];
 
-  const app = await createApp({ env, db, readinessChecks });
+  const app = await createApp({
+    env,
+    db,
+    kv: redisStore(redis),
+    mailer: smtpMailer(env),
+    readinessChecks,
+  });
   app
     .getHttpAdapter()
     .getInstance()

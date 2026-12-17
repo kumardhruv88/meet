@@ -102,6 +102,8 @@ describe('loadEnv', () => {
       NODE_ENV: 'production',
       LIVEKIT_API_KEY: 'APIkey',
       LIVEKIT_API_SECRET: 'x'.repeat(32),
+      JWT_PRIVATE_KEY: 'pem',
+      IP_HASH_SALT: 's'.repeat(16),
       STORAGE_DRIVER: 'r2',
       R2_ACCOUNT_ID: 'acc',
       R2_ACCESS_KEY_ID: 'id',
@@ -151,5 +153,32 @@ describe('redactUrl', () => {
 
   it('handles invalid input', () => {
     expect(redactUrl('nope')).toBe('[invalid url]');
+  });
+});
+
+describe('auth settings', () => {
+  const base = { DATABASE_URL: 'postgresql://u:p@h/db', REDIS_URL: 'redis://h:6379' };
+
+  it('requires a signing key and IP salt in production', () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        NODE_ENV: 'production',
+        LIVEKIT_API_KEY: 'k',
+        LIVEKIT_API_SECRET: 'x'.repeat(32),
+        STORAGE_DRIVER: 'r2',
+        R2_ACCOUNT_ID: 'a',
+        R2_ACCESS_KEY_ID: 'a',
+        R2_SECRET_ACCESS_KEY: 'a',
+        R2_BUCKET: 'a',
+      }),
+    ).toThrow(/JWT_PRIVATE_KEY[\s\S]*IP_HASH_SALT|IP_HASH_SALT[\s\S]*JWT_PRIVATE_KEY/);
+  });
+
+  it('parses SMTP_SECURE and defaults the dev salt', () => {
+    const env = loadEnv({ ...base, SMTP_SECURE: 'true' });
+    expect(env.SMTP_SECURE).toBe(true);
+    expect(env.IP_HASH_SALT).toBe('dev-only-ip-salt');
+    expect(loadEnv(base).SMTP_SECURE).toBe(false);
   });
 });

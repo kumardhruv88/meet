@@ -3,3 +3,6 @@
 export const ENV = Symbol('ENV');
 export const READINESS_CHECKS = Symbol('READINESS_CHECKS');
 export const DB = Symbol('DB');
+export const KV = Symbol('KV');
+export const MAILER = Symbol('MAILER');
+export const FETCH = Symbol('FETCH');

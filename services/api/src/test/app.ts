@@ -18,6 +18,9 @@ import { z } from 'zod';
 import { ProblemException } from '../common/problem.filter.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { createApp } from '../create-app.js';
+import { memoryStore, type KeyValueStore } from '../kv.js';
+import type { Mail, Mailer } from '../mailer.js';
+import type { FetchFn } from '../auth/oauth.js';
 import type { ReadinessCheck } from '../health/readiness.js';
 
 export const testEnv = loadEnv({
@@ -68,10 +71,34 @@ class ProbeController {
 @Module({ controllers: [ProbeController] })
 class ProbeModule {}
 
+/** Captures sent emails instead of delivering them. */
+export class FakeMailer implements Mailer {
+  readonly sent: Mail[] = [];
+  send(mail: Mail): Promise<void> {
+    this.sent.push(mail);
+    return Promise.resolve();
+  }
+}
+
+export interface TestDeps {
+  kv?: KeyValueStore;
+  mailer?: Mailer;
+  fetch?: FetchFn;
+}
+
 export function createTestApp(
   db: Db,
   readinessChecks: readonly ReadinessCheck[] = [],
   env: Env = testEnv,
+  deps: TestDeps = {},
 ) {
-  return createApp({ env, db, readinessChecks, imports: [ProbeModule] });
+  return createApp({
+    env,
+    db,
+    kv: deps.kv ?? memoryStore(),
+    mailer: deps.mailer ?? new FakeMailer(),
+    ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+    readinessChecks,
+    imports: [ProbeModule],
+  });
 }
