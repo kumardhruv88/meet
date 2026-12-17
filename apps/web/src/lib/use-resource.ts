@@ -8,12 +8,15 @@ export type Resource<T> =
   | { status: 'error'; data?: undefined; reload: () => void }
   | { status: 'ready'; data: T; reload: () => void };
 
-/** GETs an API path as the signed-in user; `reload()` refetches (after a mutation). */
-export function useResource<T>(path: string): Resource<T> {
+/**
+ * GETs an API path as the signed-in user; `reload()` refetches (after a mutation),
+ * and so does a change of `version` (e.g. a realtime "this changed" signal).
+ */
+export function useResource<T>(path: string, version: number | string = 0): Resource<T> {
   const { request } = useSession();
-  const [version, setVersion] = useState(0);
+  const [local, setLocal] = useState(0);
   const [result, setResult] = useState<{ key: string; ok: boolean; data?: T } | null>(null);
-  const key = `${path}#${String(version)}`;
+  const key = `${path}#${String(version)}#${String(local)}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,7 +34,7 @@ export function useResource<T>(path: string): Resource<T> {
   }, [path, key, request]);
 
   const reload = useCallback(() => {
-    setVersion((v) => v + 1);
+    setLocal((v) => v + 1);
   }, []);
 
   // Keep showing the last data while a reload is in flight.

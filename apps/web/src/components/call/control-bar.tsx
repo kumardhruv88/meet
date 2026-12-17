@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Gauge,
   LayoutGrid,
+  ListVideo,
   MessageSquare,
   Mic,
   MicOff,
@@ -79,6 +80,8 @@ export function ControlBar({
   lobbyCount,
   chatOpen,
   onChat,
+  listOpen,
+  onList,
   unread,
   canShare,
   onLeave,
@@ -93,6 +96,8 @@ export function ControlBar({
   lobbyCount: number;
   chatOpen: boolean;
   onChat: () => void;
+  listOpen: boolean;
+  onList: () => void;
   /** Unread chat messages, shown on the chat button. */
   unread: number;
   canShare: boolean;
@@ -260,6 +265,14 @@ export function ControlBar({
         badge={unread > 99 ? 99 : unread}
       >
         <MessageSquare aria-hidden className="size-5" />
+      </RoundButton>
+      <RoundButton
+        label={t('upNext')}
+        pressed={listOpen}
+        tone={listOpen ? 'active' : 'idle'}
+        onClick={onList}
+      >
+        <ListVideo aria-hidden className="size-5" />
       </RoundButton>
       <button
         type="button"

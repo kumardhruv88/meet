@@ -460,7 +460,8 @@
     "watch_pause": "Pause for everyone",
     "watch_countdown": "Start with a 3-second countdown",
     "watch_react": "React with {emoji}",
-    "watch_stop": "Stop video for everyone"
+    "watch_stop": "Stop video for everyone",
+    "upNext": "Up next"
   },
   "catalog": {
     "movie": "Movie",

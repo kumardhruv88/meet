@@ -39,6 +39,7 @@ import type { JoinedRoom } from '../prejoin/prejoin';
 import { ChatPanel, useChatHistory } from './chat-panel';
 import { ControlBar } from './control-bar';
 import { PeoplePanel } from './people-panel';
+import { RoomListPanel } from './room-list-panel';
 import { Stage, type ViewMode } from './stage';
 
 type Ending = 'left' | 'lost' | 'removed' | 'ended';
@@ -173,9 +174,10 @@ function CallLayout({ join }: { join: JoinedRoom }) {
   const { request, state: session } = useSession();
   const [view, setView] = useState<ViewMode>('grid');
   const [lowData, setLowData] = useState(false);
-  const [panel, setPanel] = useState<'people' | 'chat' | null>(null);
+  const [panel, setPanel] = useState<'people' | 'chat' | 'list' | null>(null);
   const peopleOpen = panel === 'people';
   const chatOpen = panel === 'chat';
+  const listOpen = panel === 'list';
   const unread = useChatState((s) => s.unread);
   const [lobby, setLobby] = useState<PublicUser[]>([]);
   const [locked, setLocked] = useState(join.room.locked);
@@ -347,6 +349,11 @@ function CallLayout({ join }: { join: JoinedRoom }) {
             />
           </div>
         ) : null}
+        {listOpen ? (
+          <div className="fixed inset-x-3 bottom-24 top-20 z-30 md:static md:inset-auto md:z-auto md:w-80 md:shrink-0">
+            <RoomListPanel slug={slug} canPlay={canShare} onClose={closePanel} />
+          </div>
+        ) : null}
       </div>
 
       <div className="pt-4">
@@ -364,6 +371,10 @@ function CallLayout({ join }: { join: JoinedRoom }) {
           chatOpen={chatOpen}
           onChat={() => {
             setPanel((v) => (v === 'chat' ? null : 'chat'));
+          }}
+          listOpen={listOpen}
+          onList={() => {
+            setPanel((v) => (v === 'list' ? null : 'list'));
           }}
           unread={chatOpen ? 0 : unread}
           lobbyCount={lobby.length}
