@@ -373,3 +373,59 @@ model MessageReport {
   @@index([roomId, authorId, createdAt])
   @@map("message_reports")
 }
+
+// ---- Catalog (docs/08 titles, docs/19 §6) --------------------------------------
+
+/// Catalog cache: titles we have shown, filled from TMDB on first view and
+/// refreshed after 24 h. `externalId` is `movie:603` or `tv:1399` (TMDB ids
+/// are only unique per type).
+model Title {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  source       String    @default("tmdb")
+  externalId   String    @map("external_id")
+  /// movie | series
+  type         String
+  name         String
+  originalName String?   @map("original_name")
+  year         Int?
+  overview     String    @default("")
+  posterPath   String?   @map("poster_path")
+  backdropPath String?   @map("backdrop_path")
+  /// Minutes (movies) or typical episode length (series).
+  runtime      Int?
+  genres       String[]
+  languages    String[]
+  imdbId       String?   @unique @map("imdb_id")
+  popularity   Float     @default(0)
+  /// Tagline, cast, crew, trailer keys, seasons: `TitleMetadata` in the API.
+  metadata     Json      @default("{}")
+  /// Where to watch by country: `{ IN: { link, flatrate: [...], rent: [...], buy: [...] } }`.
+  availability Json      @default("{}")
+  refreshedAt  DateTime  @map("refreshed_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ratings TitleRating?
+
+  @@unique([source, externalId])
+  @@index([popularity(sort: Desc)])
+  @@map("titles")
+}
+
+/// Ratings side by side (docs/19 §2): IMDb from the nightly dataset, Rotten
+/// Tomatoes and Metacritic from OMDb (lazy, weekly), TMDB from details.
+model TitleRating {
+  titleId       String    @id @map("title_id") @db.Uuid
+  imdbRating    Decimal?  @map("imdb_rating") @db.Decimal(3, 1)
+  imdbVotes     Int?      @map("imdb_votes")
+  rtScore       Int?      @map("rt_score") @db.SmallInt
+  metacritic    Int?      @db.SmallInt
+  tmdbRating    Decimal?  @map("tmdb_rating") @db.Decimal(3, 1)
+  tmdbVotes     Int?      @map("tmdb_votes")
+  imdbUpdatedAt DateTime? @map("imdb_updated_at") @db.Timestamptz(3)
+  omdbFetchedAt DateTime? @map("omdb_fetched_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  title Title @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@map("title_ratings")
+}
