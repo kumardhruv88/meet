@@ -320,6 +320,20 @@ export class TmdbClient {
     return (body.results ?? []).flatMap((r) => toSummary(r, type) ?? []);
   }
 
+  /** TMDB's filtered browse (`/discover/{type}`): genres, runtime, rating floors, region. */
+  async discover(
+    type: 'movie' | 'tv',
+    params: Record<string, string>,
+    language = 'en-US',
+  ): Promise<TitleSummary[]> {
+    const body = await this.get<{ results?: TmdbListItem[] }>(
+      `/discover/${type}`,
+      { include_adult: 'false', language, ...params },
+      LIST_CACHE_SECONDS,
+    );
+    return (body.results ?? []).flatMap((r) => toSummary(r, type) ?? []);
+  }
+
   /** Full details with everything the title page needs, in one request. */
   async details(
     tmdbType: 'movie' | 'tv',

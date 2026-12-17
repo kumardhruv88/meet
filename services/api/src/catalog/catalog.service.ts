@@ -17,6 +17,15 @@ import type { FetchFn } from '../auth/oauth.js';
 import { fail } from '../common/http.js';
 import type { KeyValueStore } from '../kv.js';
 import { DB, ENV, FETCH, KV } from '../tokens.js';
+import {
+  GENRES,
+  heroFrom,
+  pickParams,
+  sample,
+  type DiscoverRow,
+  type Genre,
+  type Mood,
+} from './discover.js';
 import { loadImdbRatings } from './imdb-dataset.js';
 import { OmdbClient } from './omdb.js';
 import {
@@ -165,6 +174,93 @@ export class CatalogService implements OnModuleInit, OnModuleDestroy {
   ): Promise<TitleSummary[]> {
     this.requireTmdb();
     return this.upstream(() => this.tmdb.list(kind, type, region, page));
+  }
+
+  /**
+   * The Discover home (docs/19 §4): a hero carousel and themed rows. Rows that
+   * fail upstream are left out rather than failing the page.
+   */
+  async home(region: string): Promise<{ hero: TitleSummary[]; rows: DiscoverRow[] }> {
+    this.requireTmdb();
+    const rows: [string, () => Promise<TitleSummary[]>][] = [
+      ['trending_movie', () => this.tmdb.list('trending', 'movie', region, 1)],
+      ['trending_tv', () => this.tmdb.list('trending', 'tv', region, 1)],
+      [
+        'streaming_here',
+        () =>
+          this.tmdb.discover('movie', {
+            watch_region: region,
+            with_watch_monetization_types: 'flatrate',
+            sort_by: 'popularity.desc',
+          }),
+      ],
+      ['now_playing', () => this.tmdb.list('now_playing', 'movie', region, 1)],
+      [
+        'local_hits',
+        () =>
+          this.tmdb.discover('movie', {
+            with_origin_country: region,
+            sort_by: 'popularity.desc',
+            'vote_count.gte': '50',
+          }),
+      ],
+      ['top_rated', () => this.tmdb.list('top_rated', 'movie', region, 1)],
+      ['top_rated_tv', () => this.tmdb.list('top_rated', 'tv', region, 1)],
+    ];
+    const settled = await Promise.allSettled(rows.map(([, load]) => load()));
+    const out: DiscoverRow[] = [];
+    settled.forEach((r, i) => {
+      const id = rows[i]?.[0];
+      if (r.status === 'fulfilled' && r.value.length > 0 && id !== undefined)
+        out.push({ id, results: r.value });
+    });
+    if (out.length === 0)
+      fail('UNAVAILABLE', 'The catalog could not be reached. Try again in a moment.');
+    return { hero: heroFrom(out[0]?.results ?? []), rows: out };
+  }
+
+  /** Genre browse for the Discover filters. */
+  browse(
+    type: 'movie' | 'tv',
+    genre: Genre,
+    sort: 'popular' | 'rated' | 'new',
+    page: number,
+  ): Promise<TitleSummary[]> {
+    this.requireTmdb();
+    const date = type === 'movie' ? 'primary_release_date' : 'first_air_date';
+    return this.upstream(() =>
+      this.tmdb.discover(type, {
+        with_genres: GENRES[genre][type],
+        sort_by:
+          sort === 'rated'
+            ? 'vote_average.desc'
+            : sort === 'new'
+              ? `${date}.desc`
+              : 'popularity.desc',
+        'vote_count.gte': sort === 'popular' ? '0' : '200',
+        ...(sort === 'new' ? { [`${date}.lte`]: new Date().toISOString().slice(0, 10) } : {}),
+        page: String(page),
+      }),
+    );
+  }
+
+  /** "Pick for tonight": three well-rated titles for a mood, different each time. */
+  async pick(
+    mood: Mood,
+    type: 'movie' | 'tv',
+    maxRuntime: number | null,
+    random = Math.random,
+  ): Promise<TitleSummary[]> {
+    this.requireTmdb();
+    const page = 1 + Math.floor(random() * 3);
+    let results = await this.upstream(() =>
+      this.tmdb.discover(type, pickParams(mood, type, maxRuntime, page)),
+    );
+    if (results.length < 3 && page > 1)
+      results = await this.upstream(() =>
+        this.tmdb.discover(type, pickParams(mood, type, maxRuntime, 1)),
+      );
+    return sample(results, 3, random);
   }
 
   /** A title page: cached row, refreshed from TMDB after a day, with ratings. */

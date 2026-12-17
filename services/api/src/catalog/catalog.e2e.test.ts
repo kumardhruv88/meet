@@ -21,6 +21,8 @@ const fetchFn = vi.fn((url: string | URL | Request) => {
     if (href.includes('/movie/603?')) return Promise.resolve(Response.json(MATRIX));
     if (href.includes('/search/multi'))
       return Promise.resolve(Response.json({ results: [{ ...MATRIX, media_type: 'movie' }] }));
+    if (href.includes('/discover/'))
+      return Promise.resolve(Response.json({ results: [MATRIX, { ...MATRIX, id: 604 }] }));
     if (href.includes('/trending/movie/week'))
       return Promise.resolve(Response.json({ results: [MATRIX] }));
     return Promise.resolve(new Response('{}', { status: 404 }));
@@ -60,6 +62,30 @@ afterAll(async () => {
 beforeEach(async () => {
   await testDb.reset();
   tmdbUp = true;
+});
+
+describe('discover', () => {
+  it('serves the home rows, genre browse and mood picks', async () => {
+    const me = await actAs(app, testDb.db, 'browser');
+    const home = await me.call('GET', '/v1/discover/home?region=in');
+    expect(home.statusCode).toBe(200);
+    const body = home.json<{ hero: { key: string }[]; rows: { id: string }[] }>();
+    expect(body.hero[0]?.key).toBe('movie-603');
+    expect(body.rows.map((r) => r.id)).toEqual(
+      expect.arrayContaining(['trending_movie', 'streaming_here', 'local_hits']),
+    );
+    const browse = await me.call('GET', '/v1/discover/browse?genre=scifi&sort=new');
+    expect(browse.json<{ results: unknown[] }>().results).toHaveLength(2);
+    const pick = await me.call('GET', '/v1/discover/pick?mood=wonder&maxRuntime=150');
+    expect(pick.json<{ results: unknown[] }>().results.length).toBeGreaterThan(0);
+    const tv = await me.call('GET', '/v1/discover/pick?mood=laugh&type=tv');
+    expect(tv.statusCode).toBe(200);
+    expect((await me.call('GET', '/v1/discover/pick?mood=bored')).statusCode).toBe(400);
+
+    tmdbUp = false;
+    const down = await me.call('GET', '/v1/discover/home?region=us');
+    expect(down.statusCode).toBe(503);
+  });
 });
 
 describe('catalog', () => {

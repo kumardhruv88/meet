@@ -4,6 +4,7 @@ import { AuthGuard } from '../auth/guards.js';
 import { RateLimit } from '../common/rate-limit.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CatalogService } from './catalog.service.js';
+import { GENRE_KEYS, MOOD_KEYS } from './discover.js';
 
 const Region = z
   .string()
@@ -50,5 +51,47 @@ export class CatalogController {
     @Query(new ZodValidationPipe(TitleQuery)) query: z.infer<typeof TitleQuery>,
   ) {
     return this.catalog.title(key, query.region);
+  }
+}
+
+const HomeQuery = z.object({ region: Region });
+const BrowseQuery = z.object({
+  type: z.enum(['movie', 'tv']).default('movie'),
+  genre: z.enum(GENRE_KEYS),
+  sort: z.enum(['popular', 'rated', 'new']).default('popular'),
+  page: Page,
+});
+const PickQuery = z.object({
+  mood: z.enum(MOOD_KEYS),
+  type: z.enum(['movie', 'tv']).default('movie'),
+  maxRuntime: z.coerce.number().int().min(30).max(300).optional(),
+});
+
+/** `/v1/discover/*` (docs/19 §4): the Discover home, genre browse and "Pick for tonight". */
+@Controller('v1/discover')
+@UseGuards(AuthGuard)
+export class DiscoverController {
+  constructor(@Inject(CatalogService) private readonly catalog: CatalogService) {}
+
+  @Get('home')
+  @RateLimit({ scope: 'discover.home', limit: 60, windowSeconds: 60, by: 'user' })
+  home(@Query(new ZodValidationPipe(HomeQuery)) query: z.infer<typeof HomeQuery>) {
+    return this.catalog.home(query.region);
+  }
+
+  @Get('browse')
+  @RateLimit({ scope: 'discover.browse', limit: 120, windowSeconds: 60, by: 'user' })
+  async browse(@Query(new ZodValidationPipe(BrowseQuery)) query: z.infer<typeof BrowseQuery>) {
+    return {
+      results: await this.catalog.browse(query.type, query.genre, query.sort, query.page),
+    };
+  }
+
+  @Get('pick')
+  @RateLimit({ scope: 'discover.pick', limit: 60, windowSeconds: 60, by: 'user' })
+  async pick(@Query(new ZodValidationPipe(PickQuery)) query: z.infer<typeof PickQuery>) {
+    return {
+      results: await this.catalog.pick(query.mood, query.type, query.maxRuntime ?? null),
+    };
   }
 }
