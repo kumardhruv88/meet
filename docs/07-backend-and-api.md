@@ -78,13 +78,16 @@ Framework: **NestJS 11 on Fastify**, Prisma ORM, zod for every input (shared fro
 
 ### Content / catalog
 
-| Method | Path                                     | Description                                                                                                                        |
-| ------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/v1/sources/resolve?url=`               | What a pasted link is: `youtube` (title, thumbnail), `direct` (mp4/webm/HLS), `sync` (a streaming title for the extension), or 400 |
-| GET    | `/v1/sources/sites`                      | Public. Extension adapters and the kill switch (`EXTENSION_DISABLED_SITES`)                                                        |
-| GET    | `/v1/catalog/search?q=&page=`            | Movies and series (TMDB, cached 1 h)                                                                                               |
-| GET    | `/v1/catalog/lists/{kind}?type=&region=` | `trending`, `popular`, `top_rated`, `now_playing`, `upcoming`, `on_air` (cached 1 h)                                               |
-| GET    | `/v1/catalog/titles/{key}?region=`       | `key` = `movie-603` / `tv-1399`. Detail, cast, trailer, ratings (IMDb, RT, Metacritic, TMDB) and where to watch in `region`        |
+| Method | Path                                        | Description                                                                                                                        |
+| ------ | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/sources/resolve?url=`                  | What a pasted link is: `youtube` (title, thumbnail), `direct` (mp4/webm/HLS), `sync` (a streaming title for the extension), or 400 |
+| GET    | `/v1/sources/sites`                         | Public. Extension adapters and the kill switch (`EXTENSION_DISABLED_SITES`)                                                        |
+| GET    | `/v1/catalog/search?q=&page=`               | Movies and series (TMDB, cached 1 h)                                                                                               |
+| GET    | `/v1/catalog/lists/{kind}?type=&region=`    | `trending`, `popular`, `top_rated`, `now_playing`, `upcoming`, `on_air` (cached 1 h)                                               |
+| GET    | `/v1/catalog/titles/{key}?region=`          | `key` = `movie-603` / `tv-1399`. Detail, cast, trailer, ratings (IMDb, RT, Metacritic, TMDB) and where to watch in `region`        |
+| GET    | `/v1/discover/home?region=`                 | Hero carousel and themed rows (trending, streaming near you, local hits, top rated); failing rows are dropped                      |
+| GET    | `/v1/discover/browse?genre=&type=&sort=`    | Genre browse; `sort` = `popular`, `rated`, `new`                                                                                   |
+| GET    | `/v1/discover/pick?mood=&type=&maxRuntime=` | "Pick for tonight": three well-rated titles for a mood (`laugh`, `thrill`, `feel`, `wonder`, `action`, `scare`, `family`, `learn`) |
 
 Title rows are cached in Postgres and refreshed from TMDB after 24 h (a stale row is served if TMDB is down). Ratings: IMDb from the daily dataset (one nightly run across instances, KV-locked), Rotten Tomatoes and Metacritic from OMDb (first view waits up to 2.5 s, then weekly, capped at 950 calls a day).
 
