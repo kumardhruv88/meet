@@ -90,13 +90,18 @@ Title rows are cached in Postgres and refreshed from TMDB after 24 h (a stale ro
 
 ### Watchlist (doc 11)
 
-| Method           | Path                                      | Description                 |
-| ---------------- | ----------------------------------------- | --------------------------- |
-| GET/POST         | `/v1/watchlists`                          | My lists / create           |
-| GET/PATCH/DELETE | `/v1/watchlists/{id}`                     |                             |
-| POST             | `/v1/watchlists/{id}/items`               | Add `{titleId \| url}`      |
-| PATCH/DELETE     | `/v1/watchlists/{id}/items/{itemId}`      | Status, progress, order     |
-| POST             | `/v1/watchlists/{id}/items/{itemId}/vote` | Up/down vote (shared lists) |
+| Method           | Path                                      | Description                                                                      |
+| ---------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| GET/POST         | `/v1/watchlists`                          | My lists (the default "My list" is created on first use) / create (max 20)       |
+| GET              | `/v1/watchlists/default`                  | The default list with items                                                      |
+| GET              | `/v1/watchlists/holding?title=`           | `{ holding: [{ listId, itemId }] }` for the Save menu                            |
+| GET/PATCH/DELETE | `/v1/watchlists/{id}`                     | With items / rename / delete (not the default or a room list)                    |
+| POST             | `/v1/watchlists/{id}/items`               | Add `{ titleKey }`, `{ url, label? }` or `{ mediaId, url?, label? }`; idempotent |
+| PATCH/DELETE     | `/v1/watchlists/{id}/items/{itemId}`      | `status`, `rating` (1–5), `note`, `progress`, `afterId` (reorder)                |
+| PUT              | `/v1/watchlists/{id}/items/{itemId}/vote` | `{ value: -1 \| 0 \| 1 }` (room lists only)                                      |
+| GET              | `/v1/rooms/{slug}/watchlist`              | The room's shared "Up next" list (members only)                                  |
+
+Room list changes are announced on the socket as `watchlist.changed { watchlistId }` (not sequenced). When a room stops or switches media, the matching item records its progress and moves to "watching".
 
 ### Schedule
 
