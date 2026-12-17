@@ -1,0 +1,28 @@
+{
+  "name": "@watchalong/doctor",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Checks that every local development service (Postgres, Redis, LiveKit, Mailpit, storage) is reachable.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "watchalong-doctor": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@watchalong/config": "workspace:*",
+    "ioredis": "^6.2.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

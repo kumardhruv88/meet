@@ -27,3 +27,6 @@ Thumbs.db
 # test artifacts
 playwright-report/
 test-results/
+
+# local data (filesystem storage driver)
+.data/

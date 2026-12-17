@@ -106,4 +106,12 @@ pnpm test:coverage    # combined coverage report (fails below 90 % lines)
 pnpm build            # build all packages
 ```
 
+### Local services (no Docker)
+
+1. `cp .env.example .env` and fill in:
+   - `DATABASE_URL` / `DIRECT_DATABASE_URL`: Neon free tier (pooled / direct connection strings)
+   - `REDIS_URL`: Upstash free tier (`rediss://default:<token>@<endpoint>:6379`). A shared database is fine: every key lives under `REDIS_KEY_PREFIX`.
+2. Optional until later steps: native [LiveKit server](https://github.com/livekit/livekit/releases) (`livekit-server.exe --dev`) and [Mailpit](https://github.com/axllent/mailpit/releases) (`mailpit.exe`).
+3. `pnpm dev:doctor` checks every service and tells you what is missing.
+
 Commits follow [Conventional Commits](https://www.conventionalcommits.org) (enforced by commitlint); staged files are linted and formatted on commit.

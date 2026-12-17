@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "prepare": "husky"
+    "prepare": "husky",
+    "dev:doctor": "turbo run build --filter=@watchalong/doctor --output-logs=errors-only && node --env-file-if-exists=.env packages/doctor/dist/cli.js"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
