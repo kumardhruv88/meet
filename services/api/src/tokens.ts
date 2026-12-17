@@ -1,0 +1,4 @@
+/** Dependency-injection tokens. Every injection names its token explicitly so
+ * the app never relies on emitted decorator metadata (tests run through Vite). */
+export const ENV = Symbol('ENV');
+export const READINESS_CHECKS = Symbol('READINESS_CHECKS');

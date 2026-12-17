@@ -10,3 +10,6 @@ minimumReleaseAgeExclude:
   - '@storybook/react-vite@11.0.7'
   - '@storybook/react@11.0.7'
   - storybook@11.0.7
+  - '@nestjs/common@12.7.2'
+  - '@nestjs/core@12.7.2'
+  - '@nestjs/platform-fastify@12.7.2'

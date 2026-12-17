@@ -114,4 +114,15 @@ pnpm build            # build all packages
 2. Optional until later steps: native [LiveKit server](https://github.com/livekit/livekit/releases) (`livekit-server.exe --dev`) and [Mailpit](https://github.com/axllent/mailpit/releases) (`mailpit.exe`).
 3. `pnpm dev:doctor` checks every service and tells you what is missing.
 
+### API
+
+```bash
+pnpm --filter @watchalong/api build
+pnpm --filter @watchalong/api start   # http://localhost:4000 (reads ../../.env)
+```
+
+- `GET /health`: liveness, no dependencies.
+- `GET /ready`: Postgres + Redis reachable (503 otherwise).
+- Every error is RFC 9457 Problem Details (`application/problem+json`) with a stable `code` and a `traceId` equal to the `x-request-id` response header.
+
 Commits follow [Conventional Commits](https://www.conventionalcommits.org) (enforced by commitlint); staged files are linted and formatted on commit.

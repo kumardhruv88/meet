@@ -12,6 +12,7 @@ export default defineConfig({
         '**/*.spec.ts',
         '**/index.ts',
         '**/cli.ts',
+        '**/main.ts',
         '**/src/test/**',
         '**/*.stories.tsx',
       ],

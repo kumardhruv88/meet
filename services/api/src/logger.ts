@@ -1,0 +1,35 @@
+import type { Env } from '@watchalong/config';
+import type { Params } from 'nestjs-pino';
+
+/** Headers and fields that must never reach the logs. */
+export const REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["x-api-key"]',
+  'res.headers["set-cookie"]',
+  '*.password',
+  '*.token',
+  '*.refreshToken',
+];
+
+export function loggerOptions(env: Pick<Env, 'NODE_ENV'>): Params {
+  const level =
+    env.NODE_ENV === 'test' ? 'silent' : env.NODE_ENV === 'production' ? 'info' : 'debug';
+  return {
+    pinoHttp: {
+      level,
+      redact: { paths: REDACT_PATHS, censor: '[redacted]' },
+      // Health probes run every few seconds; logging them only adds noise.
+      autoLogging: { ignore: (req) => req.url === '/health' || req.url === '/ready' },
+      customLogLevel: (_req, res, err) =>
+        err !== undefined || res.statusCode >= 500
+          ? 'error'
+          : res.statusCode >= 400
+            ? 'warn'
+            : 'info',
+      ...(env.NODE_ENV === 'development'
+        ? { transport: { target: 'pino-pretty', options: { singleLine: true, colorize: true } } }
+        : {}),
+    },
+  };
+}
