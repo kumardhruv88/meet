@@ -1,11 +1,11 @@
 'use client';
 
-import { CalendarClock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useSession } from '../../lib/session';
 import { useResource } from '../../lib/use-resource';
 import { JoinByCode } from '../join-by-code';
+import { UpcomingParties } from '../parties/upcoming-panel';
 import { CreateRoom } from './create-room';
 import { FriendsPanel } from './friends-panel';
 import { Panel } from './panel';
@@ -55,10 +55,7 @@ export function Dashboard() {
         <div className="grid min-w-0 gap-5">
           {user.isGuest ? null : <FriendsPanel />}
           <Panel title={t('partiesTitle')} titleId="parties">
-            <div className="flex gap-3 text-sm leading-relaxed text-fg-2">
-              <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
-              <p>{t('partiesEmpty')}</p>
-            </div>
+            <UpcomingParties />
           </Panel>
         </div>
       </div>
