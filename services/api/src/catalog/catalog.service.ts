@@ -182,6 +182,18 @@ export class CatalogService implements OnModuleInit, OnModuleDestroy {
     return toView(row, region);
   }
 
+  /** The stored title id for a key, fetching it from TMDB the first time (for watchlists). */
+  async ensure(key: string): Promise<string> {
+    const parsed = parseTitleKey(key);
+    if (parsed === null) fail('NOT_FOUND', 'No such title.');
+    const found = await this.titles.find(externalIdOf(parsed.tmdbType, parsed.id));
+    if (found !== null) return found.id;
+    this.requireTmdb();
+    const row = await this.refresh(parsed.tmdbType, parsed.id, null);
+    if (row === null) fail('NOT_FOUND', 'No such title.');
+    return row.id;
+  }
+
   /** One TMDB fetch per title at a time; a stale row is better than an error. */
   private refresh(
     tmdbType: 'movie' | 'tv',

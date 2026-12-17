@@ -1,5 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { Db } from '@watchalong/db';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { WatchlistsRepository, type Db } from '@watchalong/db';
 import type { ClientPayload, ServerMessage } from '@watchalong/protocol';
 import {
   barrierStep,
@@ -35,6 +35,7 @@ interface Actor {
  */
 @Injectable()
 export class SyncService {
+  private readonly logger = new Logger(SyncService.name);
   /** Last badge sent per member (this instance's connections). */
   private readonly badges = new Map<string, SyncBadge>();
   private readonly settings = new Map<string, { pauseOnBuffer: boolean; until: number }>();
@@ -48,13 +49,39 @@ export class SyncService {
   /** Applies a playback command (permissions are checked by the caller). */
   command(roomId: string, cmd: SyncCommand, now = Date.now()): Promise<ReduceResult> {
     return this.bus.withLock(roomId, async () => {
-      const next = reducePlayback(await this.bus.getPlayback(roomId), cmd, now);
+      const prev = await this.bus.getPlayback(roomId);
+      const next = reducePlayback(prev, cmd, now);
       if (!next.ok) return next;
       // A new command ends any barrier: the room is doing something else now.
       if (cmd.op !== 'play' || next.state.status !== 'playing') await this.resetBarrier(roomId);
       await this.commit(roomId, next.state);
+      if (prev !== null && (cmd.op === 'stop' || prev.mediaId !== next.state.mediaId))
+        this.saveProgress(roomId, prev, now);
       return next;
     });
+  }
+
+  /**
+   * The room moved off `prev`: its item on the room watchlist remembers how far
+   * the room got (docs/11). Best effort, off the command's critical path.
+   */
+  private saveProgress(roomId: string, prev: PlaybackState, now: number): void {
+    const position = expectedPosition(prev, now);
+    if (position < 1) return;
+    new WatchlistsRepository(this.db)
+      .recordProgress(roomId, prev.mediaId, Math.round(position), false)
+      .then(async (changed) => {
+        if (changed === 0) return;
+        const list = await this.db.watchlist.findUnique({
+          where: { roomId },
+          select: { id: true },
+        });
+        if (list !== null)
+          await this.bus.broadcast(roomId, { t: 'watchlist.changed', d: { watchlistId: list.id } });
+      })
+      .catch((error: unknown) => {
+        this.logger.warn({ err: error }, 'Saving watchlist progress failed');
+      });
   }
 
   /**

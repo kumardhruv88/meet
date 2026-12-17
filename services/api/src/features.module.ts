@@ -11,6 +11,8 @@ import { SourcesController } from './sources/sources.controller.js';
 import { FriendsService } from './users/friends.service.js';
 import { UsersController } from './users/users.controller.js';
 import { UsersService } from './users/users.service.js';
+import { WatchlistController } from './watchlist/watchlist.controller.js';
+import { WatchlistService } from './watchlist/watchlist.service.js';
 
 /** Users, friends, rooms, chat and the realtime gateway (steps 1.4–1.6, 3.1). */
 @Module({
@@ -20,6 +22,7 @@ import { UsersService } from './users/users.service.js';
     ChatController,
     SourcesController,
     CatalogController,
+    WatchlistController,
   ],
   providers: [
     UsersService,
@@ -29,6 +32,7 @@ import { UsersService } from './users/users.service.js';
     SyncService,
     RealtimeGateway,
     CatalogService,
+    WatchlistService,
   ],
 })
 export class FeaturesModule {}
