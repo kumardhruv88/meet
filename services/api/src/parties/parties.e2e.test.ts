@@ -1,9 +1,10 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createTestDb, type TestDb } from '@watchalong/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, FakeMailer } from '../test/app.js';
 import { actAs } from '../test/session.js';
 import { escapeText, fold, toIcs } from './ics.js';
+import { RecsService } from '../recs/recs.service.js';
 import { PartiesService, type PartyView } from './parties.service.js';
 
 let testDb: TestDb;
@@ -111,6 +112,45 @@ describe('watch parties', () => {
     // Same minute: lock held. Next minute: already reminded.
     expect(await parties.sweep(now)).toBe(0);
     expect(await parties.sweep(new Date(now.getTime() + 60_000))).toBe(0);
+  });
+
+  it('guards who and when, and survives a failing mailer', async () => {
+    const { host, slug } = await room();
+    const guest = await actAs(app, testDb.db, 'guesty', true);
+    await guest.call('POST', `/v1/rooms/${slug}/join`);
+    const soon = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const asGuest = await guest.call('POST', '/v1/parties', {
+      roomSlug: slug,
+      name: 'G',
+      startsAt: soon,
+    });
+    expect(asGuest.statusCode).toBe(403);
+    const farOff = new Date(Date.now() + 400 * 24 * HOUR).toISOString();
+    expect(
+      (await host.call('POST', '/v1/parties', { roomSlug: slug, name: 'F', startsAt: farOff }))
+        .statusCode,
+    ).toBe(400);
+    const missing = await host.call('POST', '/v1/parties', {
+      roomSlug: 'zzz-zzzz-zzz',
+      name: 'X',
+      startsAt: soon,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(
+      (await host.call('GET', '/v1/parties/00000000-0000-7000-8000-000000000000')).statusCode,
+    ).toBe(404);
+
+    const party = (
+      await host.call('POST', '/v1/parties', { roomSlug: slug, name: 'Soon', startsAt: soon })
+    ).json<PartyView>();
+    expect((await host.call('GET', `/v1/parties/${party.id}`)).json<PartyView>().name).toBe('Soon');
+    const send = vi.spyOn(mailer, 'send').mockRejectedValueOnce(new Error('smtp down'));
+    expect(await app.get(PartiesService).sweep(new Date(Date.now() + 120_000))).toBe(0);
+    expect(send).toHaveBeenCalled();
+    send.mockRestore();
+
+    // Without TMDB there is nothing to recommend, rather than an error.
+    expect(await app.get(RecsService).forUser(host.user.id, 'IN')).toEqual([]);
   });
 
   it('builds valid calendar text', () => {
