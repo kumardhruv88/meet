@@ -9,12 +9,15 @@ import {
   Patch,
   Post,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { RoomSlug } from '@watchalong/protocol';
 import { z } from 'zod';
 import type { AccessClaims } from '../auth/access-tokens.js';
 import { AuthGuard, CurrentUser } from '../auth/guards.js';
 import { UuidParam } from '../common/http.js';
+import { IdempotencyInterceptor } from '../common/idempotency.js';
+import { RateLimit } from '../common/rate-limit.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { CreateRoom, RoomsService, UpdateRoom } from './rooms.service.js';
 
@@ -28,6 +31,8 @@ export class RoomsController {
   constructor(@Inject(RoomsService) private readonly rooms: RoomsService) {}
 
   @Post()
+  @RateLimit({ scope: 'rooms.create', limit: 20, windowSeconds: 3600, by: 'user' })
+  @UseInterceptors(IdempotencyInterceptor)
   create(
     @CurrentUser() user: AccessClaims,
     @Body(new ZodValidationPipe(CreateRoom)) body: CreateRoom,

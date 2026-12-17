@@ -7,6 +7,7 @@ export function redisStore(redis: Redis): KeyValueStore {
     async set(key, value, ttlSeconds) {
       await redis.set(key, value, 'EX', ttlSeconds);
     },
+    get: (key) => redis.get(key),
     take: (key) => redis.getdel(key),
     async increment(key, ttlSeconds) {
       const results = await redis.multi().incr(key).expire(key, ttlSeconds, 'NX').exec();

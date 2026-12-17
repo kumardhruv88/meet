@@ -1,6 +1,7 @@
 /** The few Redis operations auth needs, so tests can use an in-memory store. */
 export interface KeyValueStore {
   set(key: string, value: string, ttlSeconds: number): Promise<void>;
+  get(key: string): Promise<string | null>;
   /** Atomically reads and deletes (single-use tokens). */
   take(key: string): Promise<string | null>;
   /** Increments a counter; the TTL starts at the first increment of a window. */
@@ -23,6 +24,9 @@ export function memoryStore(now: () => number = Date.now): KeyValueStore {
     set(key, value, ttlSeconds) {
       data.set(key, { value, expiresAt: now() + ttlSeconds * 1000 });
       return Promise.resolve();
+    },
+    get(key) {
+      return Promise.resolve(live(key)?.value ?? null);
     },
     take(key) {
       const entry = live(key);

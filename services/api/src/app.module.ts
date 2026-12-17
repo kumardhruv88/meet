@@ -1,11 +1,12 @@
 import { Global, Module, type DynamicModule } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import type { Env } from '@watchalong/config';
 import type { Db } from '@watchalong/db';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './auth/auth.module.js';
 import type { FetchFn } from './auth/oauth.js';
 import { ProblemFilter } from './common/problem.filter.js';
+import { RateLimitGuard } from './common/rate-limit.js';
 import { DatabaseModule } from './database.module.js';
 import { FeaturesModule } from './features.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -63,6 +64,7 @@ export class AppModule {
       providers: [
         { provide: READINESS_CHECKS, useValue: readinessChecks },
         { provide: APP_FILTER, useClass: ProblemFilter },
+        { provide: APP_GUARD, useClass: RateLimitGuard },
       ],
     };
   }

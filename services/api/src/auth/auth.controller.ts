@@ -9,7 +9,6 @@ import {
   Query,
   Req,
   Res,
-  UseGuards,
 } from '@nestjs/common';
 import type { Env } from '@watchalong/config';
 import { UsersRepository } from '@watchalong/db';
@@ -21,7 +20,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { KeyValueStore } from '../kv.js';
 import { ENV, FETCH, KV } from '../tokens.js';
 import { AuthService, type ClientInfo, type IssuedSession } from './auth.service.js';
-import { AuthRateLimitGuard } from './guards.js';
+import { AUTH_RATE_LIMIT, RateLimit } from '../common/rate-limit.js';
 import {
   authorizeUrl,
   exchangeCode,
@@ -62,7 +61,7 @@ export class AuthController {
 
   @Post('magic-link')
   @HttpCode(202)
-  @UseGuards(AuthRateLimitGuard)
+  @RateLimit(AUTH_RATE_LIMIT)
   async magicLink(
     @Body(new ZodValidationPipe(MagicLinkRequest)) body: z.output<typeof MagicLinkRequest>,
   ) {
@@ -72,7 +71,7 @@ export class AuthController {
 
   @Post('magic-link/verify')
   @HttpCode(200)
-  @UseGuards(AuthRateLimitGuard)
+  @RateLimit(AUTH_RATE_LIMIT)
   async verifyMagicLink(
     @Body(new ZodValidationPipe(MagicLinkVerify)) body: z.output<typeof MagicLinkVerify>,
     @Req() req: FastifyRequest,
@@ -89,7 +88,7 @@ export class AuthController {
 
   @Post('guest')
   @HttpCode(200)
-  @UseGuards(AuthRateLimitGuard)
+  @RateLimit(AUTH_RATE_LIMIT)
   async guest(
     @Body(new ZodValidationPipe(GuestRequest)) body: z.output<typeof GuestRequest>,
     @Req() req: FastifyRequest,
@@ -100,6 +99,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @RateLimit({ ...AUTH_RATE_LIMIT, scope: 'auth.refresh', limit: 60 })
   @HttpCode(200)
   async refresh(@Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     const token = req.cookies[REFRESH_COOKIE];
@@ -123,6 +123,7 @@ export class AuthController {
   }
 
   @Get('oauth/:provider/start')
+  @RateLimit(AUTH_RATE_LIMIT)
   async oauthStart(
     @Param('provider', new ZodValidationPipe(ProviderParam)) name: OAuthProviderName,
     @Query('redirect') redirect: unknown,

@@ -1,5 +1,6 @@
 import { Controller, Get, Header, HttpCode, Inject, Logger, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
+import { SkipRateLimit } from '../common/rate-limit.js';
 import { READINESS_CHECKS } from '../tokens.js';
 import { runReadiness, type CheckOutcome, type ReadinessCheck } from './readiness.js';
 
@@ -7,6 +8,7 @@ import { runReadiness, type CheckOutcome, type ReadinessCheck } from './readines
 export const READINESS_TIMEOUT_MS = 2_000;
 
 @Controller()
+@SkipRateLimit()
 export class HealthController {
   private readonly logger = new Logger('Readiness');
   private readonly startedAt = Date.now();

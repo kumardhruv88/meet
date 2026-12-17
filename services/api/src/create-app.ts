@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import fastifyCookie from '@fastify/cookie';
+import fastifyCors from '@fastify/cors';
+import fastifyHelmet from '@fastify/helmet';
 import fastifyWebsocket from '@fastify/websocket';
 import { MAX_MESSAGE_LENGTH } from '@watchalong/protocol';
 import { NestFactory } from '@nestjs/core';
@@ -34,6 +36,20 @@ export async function createApp(options: AppModuleOptions): Promise<NestFastifyA
     { bufferLogs: true },
   );
   app.useLogger(app.get(Logger));
+  // JSON-only API: nothing may render or frame it.
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: 'same-site' },
+  });
+  // Only the web app may call the API with credentials (the refresh cookie).
+  await app.register(fastifyCors, {
+    origin: [options.env.APP_URL],
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    allowedHeaders: ['authorization', 'content-type', 'idempotency-key', 'x-request-id'],
+    exposedHeaders: ['x-request-id', 'retry-after', 'idempotent-replayed'],
+    maxAge: 600,
+  });
   await app.register(fastifyCookie);
   // UTF-8 can take up to 4 bytes per character of the 64 Ki-character message limit.
   await app.register(fastifyWebsocket, { options: { maxPayload: MAX_MESSAGE_LENGTH * 4 } });
