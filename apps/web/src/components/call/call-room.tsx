@@ -28,8 +28,9 @@ import { canModerate, formatDuration, isRole, type Role } from '../../lib/call';
 import type { DevicePrefs } from '../../lib/devices';
 import { useSession } from '../../lib/session';
 import type { Ticket } from '../../realtime/client';
-import { RealtimeProvider, useRoomState } from '../../realtime/provider';
+import { RealtimeProvider, useChatState, useRoomState } from '../../realtime/provider';
 import type { JoinedRoom } from '../prejoin/prejoin';
+import { ChatPanel, useChatHistory } from './chat-panel';
 import { ControlBar } from './control-bar';
 import { PeoplePanel } from './people-panel';
 import { Stage, type ViewMode } from './stage';
@@ -59,7 +60,7 @@ export function CallRoom({
   onRejoin: () => void;
 }) {
   const t = useTranslations('call');
-  const { request } = useSession();
+  const { request, state: session } = useSession();
   const [ending, setEnding] = useState<Ending | null>(null);
   const slug = join.room.slug;
   const getTicket = useCallback(
@@ -125,7 +126,11 @@ export function CallRoom({
   }
 
   return (
-    <RealtimeProvider initialTicket={join.ws} getTicket={getTicket}>
+    <RealtimeProvider
+      myId={session.status === 'signedIn' ? session.user.id : null}
+      initialTicket={join.ws}
+      getTicket={getTicket}
+    >
       <LiveKitRoom
         serverUrl={join.livekit.url}
         token={join.livekit.token}
@@ -155,7 +160,10 @@ function CallLayout({ join }: { join: JoinedRoom }) {
   const { request, state: session } = useSession();
   const [view, setView] = useState<ViewMode>('grid');
   const [lowData, setLowData] = useState(false);
-  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [panel, setPanel] = useState<'people' | 'chat' | null>(null);
+  const peopleOpen = panel === 'people';
+  const chatOpen = panel === 'chat';
+  const unread = useChatState((s) => s.unread);
   const [lobby, setLobby] = useState<PublicUser[]>([]);
   const [locked, setLocked] = useState(join.room.locked);
   const [deviceError, setDeviceError] = useState(false);
@@ -220,9 +228,10 @@ function CallLayout({ join }: { join: JoinedRoom }) {
   const leave = useCallback(() => {
     void room.disconnect();
   }, [room]);
-  const closePeople = useCallback(() => {
-    setPeopleOpen(false);
+  const closePanel = useCallback(() => {
+    setPanel(null);
   }, []);
+  useChatHistory(slug);
 
   const netTone =
     quality === ConnectionQuality.Excellent || quality === ConnectionQuality.Good
@@ -306,8 +315,13 @@ function CallLayout({ join }: { join: JoinedRoom }) {
               onLobbyChange={loadLobby}
               locked={locked}
               onLockedChange={setLocked}
-              onClose={closePeople}
+              onClose={closePanel}
             />
+          </div>
+        ) : null}
+        {chatOpen ? (
+          <div className="fixed inset-x-3 bottom-24 top-20 z-30 md:static md:inset-auto md:z-auto md:w-80 md:shrink-0">
+            <ChatPanel slug={slug} moderator={moderator} onClose={closePanel} />
           </div>
         ) : null}
       </div>
@@ -322,8 +336,13 @@ function CallLayout({ join }: { join: JoinedRoom }) {
           }}
           peopleOpen={peopleOpen}
           onPeople={() => {
-            setPeopleOpen((v) => !v);
+            setPanel((v) => (v === 'people' ? null : 'people'));
           }}
+          chatOpen={chatOpen}
+          onChat={() => {
+            setPanel((v) => (v === 'chat' ? null : 'chat'));
+          }}
+          unread={chatOpen ? 0 : unread}
           lobbyCount={lobby.length}
           canShare={canShare}
           onLeave={leave}

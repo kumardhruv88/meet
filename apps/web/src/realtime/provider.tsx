@@ -8,6 +8,7 @@ import {
   RealtimeError,
   type AckedEvent,
   type RealtimeClientOptions,
+  type TransientEvent,
   type Ticket,
 } from './client';
 import {
@@ -17,11 +18,12 @@ import {
   type RoomState,
   type SyncState,
 } from './stores';
+import type { ChatState } from './chat-store';
 
 /** Stable functions that talk to whichever client is currently connected. */
 export interface RealtimeCommands {
   send: <T extends AckedEvent>(t: T, d: ClientPayload<T>) => Promise<void>;
-  notify: (t: 'sync.report', d: ClientPayload<'sync.report'>) => boolean;
+  notify: <T extends TransientEvent>(t: T, d: ClientPayload<T>) => boolean;
 }
 
 interface RealtimeContextValue {
@@ -37,17 +39,20 @@ const RealtimeContext = createContext<RealtimeContextValue | null>(null);
  * hidden so others can see who is actually watching.
  */
 export function RealtimeProvider({
+  myId = null,
   initialTicket,
   getTicket,
   createSocket,
   children,
 }: {
+  /** The signed-in user's id. */
+  myId?: string | null;
   initialTicket: Ticket;
   getTicket: () => Promise<Ticket>;
   createSocket?: RealtimeClientOptions['createSocket'];
   children: ReactNode;
 }) {
-  const [stores] = useState(createRealtimeStores);
+  const [stores] = useState(() => createRealtimeStores(myId));
   const clientRef = useRef<RealtimeClient | null>(null);
   // The join ticket is single-use: only the first client may try it.
   const ticketRef = useRef<Ticket | undefined>(initialTicket);
@@ -119,4 +124,13 @@ export function useRoomState<T>(selector: (state: RoomState) => T): T {
 
 export function useSyncState<T>(selector: (state: SyncState) => T): T {
   return useStore(useRealtimeContext().stores.sync, selector);
+}
+
+export function useChatState<T>(selector: (state: ChatState) => T): T {
+  return useStore(useRealtimeContext().stores.chat, selector);
+}
+
+/** The stores themselves, for actions that update them outside React (optimistic sends). */
+export function useRealtimeStores(): RealtimeStores {
+  return useRealtimeContext().stores;
 }

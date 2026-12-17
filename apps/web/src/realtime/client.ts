@@ -45,7 +45,11 @@ export interface Ticket {
 export const CLOSE = { INVALID_TICKET: 4001, REMOVED: 4003, RATE_LIMITED: 4008 } as const;
 
 /** Commands the server acknowledges. */
-export type AckedEvent = 'presence.update' | 'sync.cmd';
+export type AckedEvent =
+  'presence.update' | 'sync.cmd' | 'chat.send' | 'chat.edit' | 'chat.delete' | 'chat.react';
+
+/** Hints that only matter right now: never queued, never acked. */
+export type TransientEvent = 'sync.report' | 'chat.typing';
 
 /** Server problems, plus the client's own: offline too long, closed, no ack in time. */
 export type RealtimeErrorCode = ErrorCode | 'OFFLINE' | 'CLOSED' | 'TIMEOUT';
@@ -219,9 +223,9 @@ export class RealtimeClient {
    * Fire-and-forget for reports that are only useful right now (drift reports):
    * dropped instead of queued while disconnected. Returns whether it was sent.
    */
-  notify(t: 'sync.report', d: ClientPayload<'sync.report'>): boolean {
+  notify<T extends TransientEvent>(t: T, d: ClientPayload<T>): boolean {
     if (!this.#synced) return false;
-    this.#write({ t, d });
+    this.#write({ t, d } as ClientMessage);
     return true;
   }
 

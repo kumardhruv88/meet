@@ -1,6 +1,7 @@
 import type { ServerMessage, ServerPayload } from '@watchalong/protocol';
 import { isNewerState, type PlaybackState } from '@watchalong/sync-engine';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import { applyChatEvent, createChatStore, type ChatState } from './chat-store';
 
 /**
  * Client state fed by the realtime connection (docs/06 §5). Stores are split
@@ -36,12 +37,17 @@ export interface SyncState {
 }
 
 export interface RealtimeStores {
+  /** The signed-in user (own messages are never unread, own typing is ignored). */
+  myId: string | null;
   room: StoreApi<RoomState>;
   sync: StoreApi<SyncState>;
+  chat: StoreApi<ChatState>;
 }
 
-export function createRealtimeStores(): RealtimeStores {
+export function createRealtimeStores(myId: string | null = null): RealtimeStores {
   return {
+    myId,
+    chat: createChatStore(),
     room: createStore<RoomState>()(() => ({
       connection: { status: 'idle', attempt: 0, reason: null },
       participants: {},
@@ -115,6 +121,13 @@ export function applyServerMessage(
     }
     case 'sync.correct':
       sync.setState({ correction: { ...message.d, receivedAt: now } });
+      return;
+    case 'chat.message':
+    case 'chat.updated':
+    case 'chat.deleted':
+    case 'chat.reactions':
+    case 'chat.typing':
+      applyChatEvent(stores.chat, message, stores.myId, now);
       return;
     case 'clock.pong':
     case 'ack':

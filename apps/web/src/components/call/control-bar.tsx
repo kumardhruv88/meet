@@ -5,6 +5,7 @@ import { Track } from 'livekit-client';
 import {
   Gauge,
   LayoutGrid,
+  MessageSquare,
   Mic,
   MicOff,
   MonitorUp,
@@ -72,6 +73,9 @@ export function ControlBar({
   peopleOpen,
   onPeople,
   lobbyCount,
+  chatOpen,
+  onChat,
+  unread,
   canShare,
   onLeave,
   onDeviceError,
@@ -83,6 +87,10 @@ export function ControlBar({
   peopleOpen: boolean;
   onPeople: () => void;
   lobbyCount: number;
+  chatOpen: boolean;
+  onChat: () => void;
+  /** Unread chat messages, shown on the chat button. */
+  unread: number;
   canShare: boolean;
   onLeave: () => void;
   onDeviceError: () => void;
@@ -185,6 +193,15 @@ export function ControlBar({
         badge={lobbyCount}
       >
         <Users aria-hidden className="size-5" />
+      </RoundButton>
+      <RoundButton
+        label={unread > 0 ? t('chatUnread', { count: unread }) : t('chat')}
+        pressed={chatOpen}
+        tone={chatOpen ? 'active' : 'idle'}
+        onClick={onChat}
+        badge={unread > 99 ? 99 : unread}
+      >
+        <MessageSquare aria-hidden className="size-5" />
       </RoundButton>
       <button
         type="button"
