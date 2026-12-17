@@ -1,6 +1,7 @@
 # 04 — System Architecture
 
 ## 1. Architectural principles
+
 1. **Separate the control plane from the media plane.** Signaling, sync, chat and games go over our WebSocket gateway. Audio and video go over WebRTC through the SFU. A slow chat burst can never stall media, and a media spike can never delay a "pause".
 2. **Server-authoritative state** for anything shared (playback, games, permissions). Clients predict locally and the server decides.
 3. **Stateless services, stateful edges.** API pods are stateless. Room state lives in Redis, keyed by room, with one "room owner" shard per room.
@@ -67,27 +68,28 @@ flowchart LR
 
 ## 3. Components
 
-| Component | Responsibility | Tech | Scaling unit |
-|---|---|---|---|
-| **Web App** | All UI: lobby, room, theater, chat, games, watchlist | Next.js 15, React 19, LiveKit JS SDK | CDN |
-| **Extension** | Sync adapters for DRM sites, side panel, "Add to watchlist" button | MV3, TS, shared `sync-engine` | n/a |
-| **Desktop App** | System/app audio capture, high-quality local file playback, embedded-browser sync, game streaming | Tauri 2 (Rust) + WebView; native capture (WASAPI loopback, ScreenCaptureKit) | n/a |
-| **API Service** | REST: users, rooms, invites, watchlists, schedules, uploads, LiveKit token minting | NestJS, Prisma, zod | Horizontal pods |
-| **Auth Service** | OIDC (Google/Apple), magic link, phone OTP, guest tokens, sessions, refresh | NestJS + Ory Kratos or Auth.js; JWT (ES256) | Horizontal |
-| **Realtime Gateway** | WebSocket termination; routes events to room shards; presence; chat fan-out | Node (uWebSockets.js), Redis + NATS | Horizontal; sticky by room via consistent hashing |
-| **Sync Engine** | Authoritative playback state per room, clock sync, drift policy, buffering barrier | TS module inside Realtime, room-sharded | Per-room actor |
-| **Game Engine** | Deterministic rule engines (Ludo, cards, trivia), validates moves, hides private hands | TS (`packages/games`) | Per-room actor |
-| **LiveKit SFU** | Forward audio and video; simulcast/SVC layer selection; congestion control | LiveKit OSS, Go | Node per ~1–2k tracks; multi-region mesh |
-| **TURN** | NAT traversal, UDP + TCP/TLS 443 | coturn | Per region |
-| **Egress** | Restream to Twitch/YouTube/Kick (RTMP), call recording to S3 | LiveKit Egress (GStreamer/Chrome) | Job-based pods |
-| **Cloud Browser Pool** | Ephemeral Chromium + PulseAudio containers published into rooms | neko-style image + LiveKit publisher (Go/Pion) | Pre-warmed pool, GPU nodes optional |
-| **Watchlist & Catalog** | Titles, availability (where to watch), watchlists, progress | NestJS module + TMDB / JustWatch-type data provider | Horizontal |
-| **Notification Worker** | Web push, email, reminders | BullMQ/NATS consumers, SES, VAPID | Queue-based |
-| **Moderation Worker** | Profanity filter, image moderation, abuse reports | Rules + ML API | Queue-based |
+| Component               | Responsibility                                                                                    | Tech                                                                         | Scaling unit                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Web App**             | All UI: lobby, room, theater, chat, games, watchlist                                              | Next.js 15, React 19, LiveKit JS SDK                                         | CDN                                               |
+| **Extension**           | Sync adapters for DRM sites, side panel, "Add to watchlist" button                                | MV3, TS, shared `sync-engine`                                                | n/a                                               |
+| **Desktop App**         | System/app audio capture, high-quality local file playback, embedded-browser sync, game streaming | Tauri 2 (Rust) + WebView; native capture (WASAPI loopback, ScreenCaptureKit) | n/a                                               |
+| **API Service**         | REST: users, rooms, invites, watchlists, schedules, uploads, LiveKit token minting                | NestJS, Prisma, zod                                                          | Horizontal pods                                   |
+| **Auth Service**        | OIDC (Google/Apple), magic link, phone OTP, guest tokens, sessions, refresh                       | NestJS + Ory Kratos or Auth.js; JWT (ES256)                                  | Horizontal                                        |
+| **Realtime Gateway**    | WebSocket termination; routes events to room shards; presence; chat fan-out                       | Node (uWebSockets.js), Redis + NATS                                          | Horizontal; sticky by room via consistent hashing |
+| **Sync Engine**         | Authoritative playback state per room, clock sync, drift policy, buffering barrier                | TS module inside Realtime, room-sharded                                      | Per-room actor                                    |
+| **Game Engine**         | Deterministic rule engines (Ludo, cards, trivia), validates moves, hides private hands            | TS (`packages/games`)                                                        | Per-room actor                                    |
+| **LiveKit SFU**         | Forward audio and video; simulcast/SVC layer selection; congestion control                        | LiveKit OSS, Go                                                              | Node per ~1–2k tracks; multi-region mesh          |
+| **TURN**                | NAT traversal, UDP + TCP/TLS 443                                                                  | coturn                                                                       | Per region                                        |
+| **Egress**              | Restream to Twitch/YouTube/Kick (RTMP), call recording to S3                                      | LiveKit Egress (GStreamer/Chrome)                                            | Job-based pods                                    |
+| **Cloud Browser Pool**  | Ephemeral Chromium + PulseAudio containers published into rooms                                   | neko-style image + LiveKit publisher (Go/Pion)                               | Pre-warmed pool, GPU nodes optional               |
+| **Watchlist & Catalog** | Titles, availability (where to watch), watchlists, progress                                       | NestJS module + TMDB / JustWatch-type data provider                          | Horizontal                                        |
+| **Notification Worker** | Web push, email, reminders                                                                        | BullMQ/NATS consumers, SES, VAPID                                            | Queue-based                                       |
+| **Moderation Worker**   | Profanity filter, image moderation, abuse reports                                                 | Rules + ML API                                                               | Queue-based                                       |
 
 ## 4. Key sequence flows
 
 ### 4.1 Join a room
+
 ```mermaid
 sequenceDiagram
   participant C as Client
@@ -105,6 +107,7 @@ sequenceDiagram
 ```
 
 ### 4.2 Synced play (Sync Mode)
+
 ```mermaid
 sequenceDiagram
   participant H as Host ext
@@ -128,20 +131,20 @@ sequenceDiagram
 
 ## 6. Multi-region
 
-| Concern | Strategy |
-|---|---|
-| Media | LiveKit in `ap-south-1` (Mumbai), `ap-southeast-1`, `eu-west`, `us-east`, `us-west`. Users connect to the nearest node; **LiveKit cascading** relays tracks between regions when participants are spread across them |
-| Realtime | Room owner shard lives in the region of the room creator; remote participants go through their nearest gateway via NATS |
-| Data | Postgres primary per home region (India data stays in India for DPDP), read replicas; global user directory |
+| Concern  | Strategy                                                                                                                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Media    | LiveKit in `ap-south-1` (Mumbai), `ap-southeast-1`, `eu-west`, `us-east`, `us-west`. Users connect to the nearest node; **LiveKit cascading** relays tracks between regions when participants are spread across them |
+| Realtime | Room owner shard lives in the region of the room creator; remote participants go through their nearest gateway via NATS                                                                                              |
+| Data     | Postgres primary per home region (India data stays in India for DPDP), read replicas; global user directory                                                                                                          |
 
 ## 7. Tech decisions log (ADRs)
 
-| ADR | Decision | Alternatives | Reason |
-|---|---|---|---|
-| 001 | LiveKit as SFU | mediasoup, Jitsi, Janus, Agora/Twilio (paid) | OSS, Go, SDKs for every platform, SVC, music audio presets, egress, managed fallback |
-| 002 | Extension-based Sync Mode for DRM sites | Screen share, cloud browser | Legal, native quality, zero bandwidth |
-| 003 | Tauri for desktop | Electron | 10× smaller binary, Rust for native capture; Electron acceptable if team skill dictates |
-| 004 | Node/NestJS backend | Go, Elixir | One language across client, extension and server; shared protocol types; Go used where perf matters (cloud browser publisher) |
-| 005 | Postgres + partitioned chat tables | Cassandra/Scylla from day 1 | Simpler ops; switch chat to Scylla past ~1B messages |
-| 006 | Server-authoritative games | P2P/lockstep | Prevents cheating (card hands), simple reconnect |
-| 007 | No DRM circumvention | — | Legal/business (see 03) |
+| ADR | Decision                                | Alternatives                                 | Reason                                                                                                                        |
+| --- | --------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 001 | LiveKit as SFU                          | mediasoup, Jitsi, Janus, Agora/Twilio (paid) | OSS, Go, SDKs for every platform, SVC, music audio presets, egress, managed fallback                                          |
+| 002 | Extension-based Sync Mode for DRM sites | Screen share, cloud browser                  | Legal, native quality, zero bandwidth                                                                                         |
+| 003 | Tauri for desktop                       | Electron                                     | 10× smaller binary, Rust for native capture; Electron acceptable if team skill dictates                                       |
+| 004 | Node/NestJS backend                     | Go, Elixir                                   | One language across client, extension and server; shared protocol types; Go used where perf matters (cloud browser publisher) |
+| 005 | Postgres + partitioned chat tables      | Cassandra/Scylla from day 1                  | Simpler ops; switch chat to Scylla past ~1B messages                                                                          |
+| 006 | Server-authoritative games              | P2P/lockstep                                 | Prevents cheating (card hands), simple reconnect                                                                              |
+| 007 | No DRM circumvention                    | —                                            | Legal/business (see 03)                                                                                                       |

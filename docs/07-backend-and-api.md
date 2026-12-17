@@ -27,6 +27,7 @@ workers/           BullMQ consumers: reminders, emails, moderation, metadata ref
 Framework: **NestJS 11 on Fastify**, Prisma ORM, zod for every input (shared from `packages/protocol`), Pino logging, OpenTelemetry.
 
 ## 2. Conventions
+
 - REST under `/v1`, JSON, `camelCase`, ISO-8601 UTC timestamps, IDs are **UUIDv7** (time-sortable).
 - Auth: `Authorization: Bearer <access JWT>` (15 min, ES256) + rotating refresh token in an `HttpOnly; Secure; SameSite=Lax` cookie.
 - Errors follow RFC 9457 Problem Details: `{ type, title, status, detail, code, traceId }`.
@@ -37,126 +38,138 @@ Framework: **NestJS 11 on Fastify**, Prisma ORM, zod for every input (shared fro
 ## 3. REST API
 
 ### Auth
-| Method | Path | Description |
-|---|---|---|
-| POST | `/v1/auth/oauth/{provider}/callback` | Google/Apple/GitHub OIDC login |
-| POST | `/v1/auth/magic-link` | Send email link |
-| POST | `/v1/auth/magic-link/verify` | Exchange token → session |
-| POST | `/v1/auth/guest` | `{displayName, roomSlug}` → guest token scoped to one room (24 h) |
-| POST | `/v1/auth/refresh` | Rotate refresh → new access |
-| POST | `/v1/auth/logout` | Revoke session |
+
+| Method | Path                                 | Description                                                       |
+| ------ | ------------------------------------ | ----------------------------------------------------------------- |
+| POST   | `/v1/auth/oauth/{provider}/callback` | Google/Apple/GitHub OIDC login                                    |
+| POST   | `/v1/auth/magic-link`                | Send email link                                                   |
+| POST   | `/v1/auth/magic-link/verify`         | Exchange token → session                                          |
+| POST   | `/v1/auth/guest`                     | `{displayName, roomSlug}` → guest token scoped to one room (24 h) |
+| POST   | `/v1/auth/refresh`                   | Rotate refresh → new access                                       |
+| POST   | `/v1/auth/logout`                    | Revoke session                                                    |
 
 ### Users & friends
-| Method | Path | Description |
-|---|---|---|
-| GET/PATCH | `/v1/me` | Profile, settings, connected platforms |
-| GET | `/v1/users/{username}` | Public profile |
-| GET | `/v1/friends` | List with presence |
-| POST | `/v1/friends/requests` | Send request |
-| POST | `/v1/friends/requests/{id}/accept` · `/decline` | |
-| POST/DELETE | `/v1/blocks/{userId}` | Block/unblock |
+
+| Method      | Path                                            | Description                            |
+| ----------- | ----------------------------------------------- | -------------------------------------- |
+| GET/PATCH   | `/v1/me`                                        | Profile, settings, connected platforms |
+| GET         | `/v1/users/{username}`                          | Public profile                         |
+| GET         | `/v1/friends`                                   | List with presence                     |
+| POST        | `/v1/friends/requests`                          | Send request                           |
+| POST        | `/v1/friends/requests/{id}/accept` · `/decline` |                                        |
+| POST/DELETE | `/v1/blocks/{userId}`                           | Block/unblock                          |
 
 ### Rooms
-| Method | Path | Description |
-|---|---|---|
-| POST | `/v1/rooms` | Create `{name, type: instant\|persistent, access: link\|invite\|knock}` |
-| GET | `/v1/rooms` | My rooms |
-| GET/PATCH/DELETE | `/v1/rooms/{slug}` | Details / settings / delete |
-| POST | `/v1/rooms/{slug}/join` | → `{ livekit: {url, token}, ws: {url, ticket}, snapshot }` or `{ status: 'waiting' }` |
-| POST | `/v1/rooms/{slug}/lobby/{userId}/admit` · `/deny` | Host |
-| POST | `/v1/rooms/{slug}/invites` | Invite users or create link |
-| PATCH | `/v1/rooms/{slug}/members/{userId}` | Change role |
-| POST | `/v1/rooms/{slug}/members/{userId}/kick` · `/ban` | |
-| GET | `/v1/rooms/{slug}/messages?cursor=` | Chat history |
-| GET | `/v1/rooms/{slug}/history` | What was watched |
-| POST | `/v1/webhooks/livekit` | LiveKit events (signature-verified) |
+
+| Method           | Path                                              | Description                                                                           |
+| ---------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| POST             | `/v1/rooms`                                       | Create `{name, type: instant\|persistent, access: link\|invite\|knock}`               |
+| GET              | `/v1/rooms`                                       | My rooms                                                                              |
+| GET/PATCH/DELETE | `/v1/rooms/{slug}`                                | Details / settings / delete                                                           |
+| POST             | `/v1/rooms/{slug}/join`                           | → `{ livekit: {url, token}, ws: {url, ticket}, snapshot }` or `{ status: 'waiting' }` |
+| POST             | `/v1/rooms/{slug}/lobby/{userId}/admit` · `/deny` | Host                                                                                  |
+| POST             | `/v1/rooms/{slug}/invites`                        | Invite users or create link                                                           |
+| PATCH            | `/v1/rooms/{slug}/members/{userId}`               | Change role                                                                           |
+| POST             | `/v1/rooms/{slug}/members/{userId}/kick` · `/ban` |                                                                                       |
+| GET              | `/v1/rooms/{slug}/messages?cursor=`               | Chat history                                                                          |
+| GET              | `/v1/rooms/{slug}/history`                        | What was watched                                                                      |
+| POST             | `/v1/webhooks/livekit`                            | LiveKit events (signature-verified)                                                   |
 
 ### Content / catalog
-| Method | Path | Description |
-|---|---|---|
-| POST | `/v1/sources/resolve` | `{url}` → `{mode, site, mediaId, title, thumbnail, drm, requiresExtension}` (Source Router, doc 03) |
-| GET | `/v1/catalog/search?q=` | Titles (TMDB-backed, cached) |
-| GET | `/v1/catalog/titles/{id}` | Detail + where to watch (by region) |
-| GET | `/v1/catalog/site-registry` | Remote config for the extension (ETag-cached) |
+
+| Method | Path                        | Description                                                                                         |
+| ------ | --------------------------- | --------------------------------------------------------------------------------------------------- |
+| POST   | `/v1/sources/resolve`       | `{url}` → `{mode, site, mediaId, title, thumbnail, drm, requiresExtension}` (Source Router, doc 03) |
+| GET    | `/v1/catalog/search?q=`     | Titles (TMDB-backed, cached)                                                                        |
+| GET    | `/v1/catalog/titles/{id}`   | Detail + where to watch (by region)                                                                 |
+| GET    | `/v1/catalog/site-registry` | Remote config for the extension (ETag-cached)                                                       |
 
 ### Watchlist (doc 11)
-| Method | Path | Description |
-|---|---|---|
-| GET/POST | `/v1/watchlists` | My lists / create |
-| GET/PATCH/DELETE | `/v1/watchlists/{id}` | |
-| POST | `/v1/watchlists/{id}/items` | Add `{titleId \| url}` |
-| PATCH/DELETE | `/v1/watchlists/{id}/items/{itemId}` | Status, progress, order |
-| POST | `/v1/watchlists/{id}/items/{itemId}/vote` | Up/down vote (shared lists) |
+
+| Method           | Path                                      | Description                 |
+| ---------------- | ----------------------------------------- | --------------------------- |
+| GET/POST         | `/v1/watchlists`                          | My lists / create           |
+| GET/PATCH/DELETE | `/v1/watchlists/{id}`                     |                             |
+| POST             | `/v1/watchlists/{id}/items`               | Add `{titleId \| url}`      |
+| PATCH/DELETE     | `/v1/watchlists/{id}/items/{itemId}`      | Status, progress, order     |
+| POST             | `/v1/watchlists/{id}/items/{itemId}/vote` | Up/down vote (shared lists) |
 
 ### Schedule
-| Method | Path | Description |
-|---|---|---|
-| POST | `/v1/parties` | Schedule `{roomId, titleId?, startsAt}` |
-| GET | `/v1/parties?from&to` | Upcoming |
-| POST | `/v1/parties/{id}/rsvp` | going / maybe / no |
-| GET | `/v1/parties/{id}.ics` | Calendar file |
+
+| Method | Path                    | Description                             |
+| ------ | ----------------------- | --------------------------------------- |
+| POST   | `/v1/parties`           | Schedule `{roomId, titleId?, startsAt}` |
+| GET    | `/v1/parties?from&to`   | Upcoming                                |
+| POST   | `/v1/parties/{id}/rsvp` | going / maybe / no                      |
+| GET    | `/v1/parties/{id}.ics`  | Calendar file                           |
 
 ### Streaming (doc 17)
-| Method | Path | Description |
-|---|---|---|
+
+| Method          | Path                      | Description                                     |
+| --------------- | ------------------------- | ----------------------------------------------- |
 | GET/POST/DELETE | `/v1/stream/destinations` | Saved RTMP destinations (key encrypted at rest) |
-| POST | `/v1/rooms/{slug}/live` | Start egress `{destinationIds, layout}` |
-| DELETE | `/v1/rooms/{slug}/live` | Stop |
+| POST            | `/v1/rooms/{slug}/live`   | Start egress `{destinationIds, layout}`         |
+| DELETE          | `/v1/rooms/{slug}/live`   | Stop                                            |
 
 ### Uploads
+
 | POST | `/v1/uploads` | → presigned PUT URL (avatar, attachment), size/type limited |
-|---|---|---|
+| ---- | ------------- | ----------------------------------------------------------- |
 
 ## 4. Realtime protocol (WebSocket)
 
 Endpoint: `wss://rt.watchalong.app/v1?ticket=…` (ticket is single-use, 60 s, from `/join`).
 
 Envelope:
+
 ```ts
 type Envelope<T> = {
-  t: string;        // event type, e.g. "chat.send"
-  id?: string;      // client msg id (for ack/dedupe)
-  seq?: number;     // server sequence per room (monotonic)
-  ts?: number;      // server time
-  d: T;             // payload (zod-validated)
+  t: string; // event type, e.g. "chat.send"
+  id?: string; // client msg id (for ack/dedupe)
+  seq?: number; // server sequence per room (monotonic)
+  ts?: number; // server time
+  d: T; // payload (zod-validated)
 };
 ```
+
 Server **acks** every client command: `{t:'ack', id, ok, error?}`. On reconnect the client sends `resume {lastSeq}`; the server replays from the Redis Stream (last 500 events / 10 min) or sends a fresh snapshot.
 
 ### Client → Server
-| Event | Payload |
-|---|---|
-| `clock.ping` | `{t0}` |
-| `presence.update` | `{status: active\|away, inPiP}` |
-| `sync.cmd` | `{op: play\|pause\|seek\|rate\|load, position?, rate?, mediaId?}` |
-| `sync.report` | `{position, buffering, rate, mediaId, adPlaying}` (every 1–2 s) |
-| `chat.send` | `{clientId, text, replyTo?, spoiler?, attachments?, mediaTs?}` |
-| `chat.edit` / `chat.delete` | `{messageId, text?}` |
-| `chat.react` | `{messageId, emoji, on}` |
-| `chat.typing` | `{}` (throttled 3 s) |
-| `reaction.burst` | `{emoji, mediaTs}` (on-video reactions) |
-| `hand.raise` / `hand.lower` | `{}` |
-| `game.create` / `game.join` / `game.move` / `game.leave` | `{gameType, …}` / `{gameId, move}` |
-| `queue.add` / `queue.vote` / `queue.remove` | |
-| `cb.control.request` / `cb.control.release` | cloud browser control |
-| `host.*` | `muteAll`, `lock`, `setPermissions`, `endForAll` |
+
+| Event                                                    | Payload                                                           |
+| -------------------------------------------------------- | ----------------------------------------------------------------- |
+| `clock.ping`                                             | `{t0}`                                                            |
+| `presence.update`                                        | `{status: active\|away, inPiP}`                                   |
+| `sync.cmd`                                               | `{op: play\|pause\|seek\|rate\|load, position?, rate?, mediaId?}` |
+| `sync.report`                                            | `{position, buffering, rate, mediaId, adPlaying}` (every 1–2 s)   |
+| `chat.send`                                              | `{clientId, text, replyTo?, spoiler?, attachments?, mediaTs?}`    |
+| `chat.edit` / `chat.delete`                              | `{messageId, text?}`                                              |
+| `chat.react`                                             | `{messageId, emoji, on}`                                          |
+| `chat.typing`                                            | `{}` (throttled 3 s)                                              |
+| `reaction.burst`                                         | `{emoji, mediaTs}` (on-video reactions)                           |
+| `hand.raise` / `hand.lower`                              | `{}`                                                              |
+| `game.create` / `game.join` / `game.move` / `game.leave` | `{gameType, …}` / `{gameId, move}`                                |
+| `queue.add` / `queue.vote` / `queue.remove`              |                                                                   |
+| `cb.control.request` / `cb.control.release`              | cloud browser control                                             |
+| `host.*`                                                 | `muteAll`, `lock`, `setPermissions`, `endForAll`                  |
 
 ### Server → Client
-| Event | Payload |
-|---|---|
-| `snapshot` | full room state |
-| `clock.pong` | `{t0, ts}` |
-| `presence.join` / `presence.leave` / `presence.update` | |
-| `sync.state` | `PlaybackState` (doc 05 §6.2) |
-| `sync.correct` | `{rate, durationMs}` or `{seek}` targeted to one client |
-| `sync.members` | per-user drift/buffering badges |
-| `chat.message` / `chat.updated` / `chat.deleted` / `chat.reactions` / `chat.typing` | |
-| `reaction.burst` | |
-| `game.state` (public) / `game.private` (to one user: your hand) / `game.event` | |
-| `room.updated` / `room.roleChanged` / `room.kicked` / `room.ended` | |
-| `lobby.request` (hosts only) | |
-| `live.status` | streaming egress state |
-| `error` | Problem Details |
+
+| Event                                                                               | Payload                                                 |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `snapshot`                                                                          | full room state                                         |
+| `clock.pong`                                                                        | `{t0, ts}`                                              |
+| `presence.join` / `presence.leave` / `presence.update`                              |                                                         |
+| `sync.state`                                                                        | `PlaybackState` (doc 05 §6.2)                           |
+| `sync.correct`                                                                      | `{rate, durationMs}` or `{seek}` targeted to one client |
+| `sync.members`                                                                      | per-user drift/buffering badges                         |
+| `chat.message` / `chat.updated` / `chat.deleted` / `chat.reactions` / `chat.typing` |                                                         |
+| `reaction.burst`                                                                    |                                                         |
+| `game.state` (public) / `game.private` (to one user: your hand) / `game.event`      |                                                         |
+| `room.updated` / `room.roleChanged` / `room.kicked` / `room.ended`                  |                                                         |
+| `lobby.request` (hosts only)                                                        |                                                         |
+| `live.status`                                                                       | streaming egress state                                  |
+| `error`                                                                             | Problem Details                                         |
 
 All event schemas live in `packages/protocol/src/events.ts` as zod schemas. Clients and server import the same file, and contract tests assert both sides.
 
@@ -164,31 +177,34 @@ All event schemas live in `packages/protocol/src/events.ts` as zod schemas. Clie
 
 ```ts
 class RoomActor {
-  state: RoomState;            // participants, roles, playback, queue, game, settings
+  state: RoomState; // participants, roles, playback, queue, game, settings
   seq = 0;
   handle(cmd: ClientCommand, from: Member): Effect[] {
-    authorize(cmd, from, this.state);       // permission matrix (doc 12)
-    const [next, events] = reduce(this.state, cmd, now());   // PURE function → unit-testable
+    authorize(cmd, from, this.state); // permission matrix (doc 12)
+    const [next, events] = reduce(this.state, cmd, now()); // PURE function → unit-testable
     this.state = next;
-    return events.map(e => ({ ...e, seq: ++this.seq }));
+    return events.map((e) => ({ ...e, seq: ++this.seq }));
   }
 }
 ```
+
 - `reduce` is pure (no I/O), so every rule (sync, permissions, games, queue) gets exhaustive unit and property tests.
 - The actor runs on a single owner node per room (Redis lock `room:{id}:owner` with 10 s lease and renewal). Commands from other nodes are forwarded via Redis pub/sub.
 - Snapshot persisted to Redis after each event; chat persisted to Postgres asynchronously (write-behind queue, acked on durable write).
 
 ## 6. LiveKit integration
+
 - Tokens are minted by the `rooms` module with grants per role: guests can't publish screen share unless the host allows it; viewers in large rooms are subscribe-only.
 - Track publication permissions are synced when roles change (`UpdateParticipant` server API).
 - Webhooks: `participant_joined/left`, `track_published`, `egress_*`. These drive presence truth and analytics.
 
 ## 7. Background jobs (BullMQ on Redis)
-| Queue | Jobs |
-|---|---|
-| `email` | magic link, invites, reminders |
-| `push` | web push fan-out |
-| `reminders` | delayed jobs at T-24h, T-15m for parties |
-| `moderation` | image scan for attachments, report triage |
-| `catalog` | refresh title metadata / availability nightly |
-| `cleanup` | expire guest users, purge deleted messages after 30 d, close idle rooms |
+
+| Queue        | Jobs                                                                    |
+| ------------ | ----------------------------------------------------------------------- |
+| `email`      | magic link, invites, reminders                                          |
+| `push`       | web push fan-out                                                        |
+| `reminders`  | delayed jobs at T-24h, T-15m for parties                                |
+| `moderation` | image scan for attachments, report triage                               |
+| `catalog`    | refresh title metadata / availability nightly                           |
+| `cleanup`    | expire guest users, purge deleted messages after 30 d, close idle rooms |

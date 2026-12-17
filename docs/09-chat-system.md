@@ -29,26 +29,27 @@ sequenceDiagram
 
 ## 2. Features & implementation
 
-| Feature | Implementation |
-|---|---|
-| Rich text | Minimal markdown (bold, italic, code, links) parsed client-side with a safe renderer; **no raw HTML** |
-| Mentions | `@username` resolved against room members; `@everyone` limited to hosts/co-hosts |
-| Spoilers | `||text||` syntax or a toggle. Blurred (CSS `filter: blur`) until tapped; screen readers announce "spoiler, activate to reveal" |
-| Timestamp links | Messages carry `mediaTs` + `mediaId`. Text like `1:02:13` is auto-linked. Clicking it seeks (if you have control) or shows "jump to" for yourself in Sync Mode |
-| Reactions on messages | Toggle emoji; aggregated counts updated with `chat.reactions` events |
-| On-video reaction bursts | `reaction.burst` is not persisted as a message. Stored as `(mediaId, mediaTs, emoji)` to render a "reaction heatmap" on the seek bar |
-| Replies & threads | `replyTo` shows a quote. Threads open in the side panel; thread replies don't flood the main chat |
-| GIFs & stickers | Tenor API (free tier) via backend proxy (hides API key, caches, applies content rating) |
-| Attachments | Presigned upload to object storage, ≤ 25 MB, images get thumbnails; async moderation scan before others see full size |
-| Polls | Message kind `poll`, voting via WS, live results |
-| Edit / delete | Edit window 15 min, "edited" label; delete → tombstone for everyone |
-| Typing | Throttled 3 s, aggregated ("Priya and 2 others are typing") |
-| Read state | Per-user `lastReadSeq` per room (not per message), so it scales |
-| Search | Postgres full-text (`tsvector`) at launch; Meilisearch when needed |
-| Chat overlay | In focus mode, the last 5 messages float over video with transparency, then fade out |
-| Link previews | Server-side unfurl (OpenGraph) with SSRF protection: allowlist schemes, block private IPs, 2 s timeout |
+| Feature                  | Implementation                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rich text                | Minimal markdown (bold, italic, code, links) parsed client-side with a safe renderer; **no raw HTML**                                                          |
+| Mentions                 | `@username` resolved against room members; `@everyone` limited to hosts/co-hosts                                                                               |
+| Spoilers                 | `                                                                                                                                                              |     | text |     | `syntax or a toggle. Blurred (CSS`filter: blur`) until tapped; screen readers announce "spoiler, activate to reveal" |
+| Timestamp links          | Messages carry `mediaTs` + `mediaId`. Text like `1:02:13` is auto-linked. Clicking it seeks (if you have control) or shows "jump to" for yourself in Sync Mode |
+| Reactions on messages    | Toggle emoji; aggregated counts updated with `chat.reactions` events                                                                                           |
+| On-video reaction bursts | `reaction.burst` is not persisted as a message. Stored as `(mediaId, mediaTs, emoji)` to render a "reaction heatmap" on the seek bar                           |
+| Replies & threads        | `replyTo` shows a quote. Threads open in the side panel; thread replies don't flood the main chat                                                              |
+| GIFs & stickers          | Tenor API (free tier) via backend proxy (hides API key, caches, applies content rating)                                                                        |
+| Attachments              | Presigned upload to object storage, ≤ 25 MB, images get thumbnails; async moderation scan before others see full size                                          |
+| Polls                    | Message kind `poll`, voting via WS, live results                                                                                                               |
+| Edit / delete            | Edit window 15 min, "edited" label; delete → tombstone for everyone                                                                                            |
+| Typing                   | Throttled 3 s, aggregated ("Priya and 2 others are typing")                                                                                                    |
+| Read state               | Per-user `lastReadSeq` per room (not per message), so it scales                                                                                                |
+| Search                   | Postgres full-text (`tsvector`) at launch; Meilisearch when needed                                                                                             |
+| Chat overlay             | In focus mode, the last 5 messages float over video with transparency, then fade out                                                                           |
+| Link previews            | Server-side unfurl (OpenGraph) with SSRF protection: allowlist schemes, block private IPs, 2 s timeout                                                         |
 
 ## 3. Moderation
+
 - **Profanity filter**: per-room toggle; open-source wordlists (en, hi, Hinglish) with leetspeak normalization; mask rather than block.
 - **Slow mode**: 5/10/30/60 s per user.
 - **Mute** (time-boxed), **kick**, **ban**, **delete any message** for hosts and co-hosts.
@@ -58,11 +59,13 @@ sequenceDiagram
 - **Flood protection**: token bucket (10 msgs / 10 s), duplicate-message suppression, maximum mentions per message.
 
 ## 4. Security
+
 - All rendering is escape-by-default (React), with the markdown renderer allowlisting node types. No `dangerouslySetInnerHTML`.
 - Attachments are served from a separate cookieless domain with `Content-Disposition` and `X-Content-Type-Options: nosniff`.
 - Message bodies are not end-to-end encrypted in v1 (needed for moderation and search). They are encrypted in transit (TLS) and at rest (disk encryption). Optional E2EE DMs are a P2 item using MLS.
 
 ## 5. Performance
+
 - Virtualized list; only about 40 DOM rows mounted.
 - Batched rendering: incoming messages are coalesced per animation frame.
 - Room with 50 users chatting at peak (~20 msg/s) costs under 2 ms of main-thread time per frame (perf test in CI).

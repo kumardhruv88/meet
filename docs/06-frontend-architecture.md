@@ -6,29 +6,29 @@ Covers the web app, browser extension, desktop app and mobile plan. Visual langu
 
 ## 1. Clients overview
 
-| Client | Purpose | Stack |
-|---|---|---|
-| **Web app** (primary) | Everything: lobby, rooms, theater, chat, games, watchlist, streaming studio | Next.js 15 App Router, React 19, TypeScript strict |
-| **Browser extension** | Sync adapters for streaming sites, docked side panel (cams + chat), "Add to WatchAlong" button | Manifest V3, TS, Vite + CRXJS, Preact for the panel (small bundle) |
-| **Desktop app** | Native audio/app capture, game streaming studio, local file (all codecs), embedded browser sync | Tauri 2, shares web UI; Rust capture + LiveKit Rust SDK |
-| **Mobile** (phase 3) | Calls, chat, YouTube/Direct sync, companion mode for streaming apps, watchlist | React Native + Expo, LiveKit RN SDK |
+| Client                | Purpose                                                                                         | Stack                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Web app** (primary) | Everything: lobby, rooms, theater, chat, games, watchlist, streaming studio                     | Next.js 15 App Router, React 19, TypeScript strict                 |
+| **Browser extension** | Sync adapters for streaming sites, docked side panel (cams + chat), "Add to WatchAlong" button  | Manifest V3, TS, Vite + CRXJS, Preact for the panel (small bundle) |
+| **Desktop app**       | Native audio/app capture, game streaming studio, local file (all codecs), embedded browser sync | Tauri 2, shares web UI; Rust capture + LiveKit Rust SDK            |
+| **Mobile** (phase 3)  | Calls, chat, YouTube/Direct sync, companion mode for streaming apps, watchlist                  | React Native + Expo, LiveKit RN SDK                                |
 
 ## 2. Web app stack
 
-| Concern | Choice | Notes |
-|---|---|---|
-| Framework | Next.js 15 (App Router) | Marketing/SEO pages are SSR; the room is a client-only route (`'use client'`, dynamic import of media code) |
-| Styling | Tailwind CSS v4 + CSS variables from design tokens | Tokens in `packages/ui/tokens.css` |
-| Components | Radix UI primitives + our `@watchalong/ui` | Accessible by default |
-| State (client) | **Zustand** stores per domain (room, media, chat, sync, game, ui) | Fine-grained selectors avoid re-rendering the video grid on chat messages |
-| Server state | TanStack Query | Watchlists, profiles, schedules |
-| Realtime | Custom `RealtimeClient` (WebSocket, auto-reconnect, seq/ack, offline queue) | Typed by `packages/protocol` (zod) |
-| Media | `livekit-client` + `@livekit/components-react` (hooks only; our own visuals) | |
-| Forms | React Hook Form + zod | |
-| Animation | Motion (Framer Motion) | Reactions, panel transitions; respect `prefers-reduced-motion` |
-| i18n | next-intl | en, hi at launch |
-| Testing | Vitest, Testing Library, Playwright (multi-browser, fake media devices) | |
-| Errors/analytics | Sentry, PostHog (privacy-filtered) | |
+| Concern          | Choice                                                                       | Notes                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Framework        | Next.js 15 (App Router)                                                      | Marketing/SEO pages are SSR; the room is a client-only route (`'use client'`, dynamic import of media code) |
+| Styling          | Tailwind CSS v4 + CSS variables from design tokens                           | Tokens in `packages/ui/tokens.css`                                                                          |
+| Components       | Radix UI primitives + our `@watchalong/ui`                                   | Accessible by default                                                                                       |
+| State (client)   | **Zustand** stores per domain (room, media, chat, sync, game, ui)            | Fine-grained selectors avoid re-rendering the video grid on chat messages                                   |
+| Server state     | TanStack Query                                                               | Watchlists, profiles, schedules                                                                             |
+| Realtime         | Custom `RealtimeClient` (WebSocket, auto-reconnect, seq/ack, offline queue)  | Typed by `packages/protocol` (zod)                                                                          |
+| Media            | `livekit-client` + `@livekit/components-react` (hooks only; our own visuals) |                                                                                                             |
+| Forms            | React Hook Form + zod                                                        |                                                                                                             |
+| Animation        | Motion (Framer Motion)                                                       | Reactions, panel transitions; respect `prefers-reduced-motion`                                              |
+| i18n             | next-intl                                                                    | en, hi at launch                                                                                            |
+| Testing          | Vitest, Testing Library, Playwright (multi-browser, fake media devices)      |                                                                                                             |
+| Errors/analytics | Sentry, PostHog (privacy-filtered)                                           |                                                                                                             |
 
 ## 3. Route map
 
@@ -70,6 +70,7 @@ GRID (no content / just talking)       FOCUS (fullscreen content, chat overlay, 
 ```
 
 ### Component tree (simplified)
+
 ```
 <RoomProvider>                 // realtime + livekit contexts
   <PreJoin/>                   // device preview, network test, extension check
@@ -91,6 +92,7 @@ GRID (no content / just talking)       FOCUS (fullscreen content, chat overlay, 
 ```
 
 ### Share menu (single entry point)
+
 `Share ▾` → **Paste a link** (auto-routes, see doc 03) · **Screen / window / tab** · **Play a file** · **Open cloud browser** · **Start a game** · **Go live** (stream).
 
 ## 5. State architecture
@@ -104,20 +106,21 @@ stores/
   gameStore      public game state, my private hand
   uiStore        layout mode, panels, theme, toasts
 ```
+
 - Realtime events go through a single dispatcher into the stores. Each event is zod-validated, and events with stale `seq` are dropped.
 - **Video tiles never subscribe to chatStore**, and the chat list is virtualized (TanStack Virtual). A chat flood must not drop frames in the stage.
 - Heavy work (RNNoise, file demux, sync math, reaction physics) runs in **Web Workers / AudioWorklets**.
 
 ## 6. Performance budgets
 
-| Budget | Target |
-|---|---|
-| Landing JS (gz) | ≤ 120 KB |
-| Room route initial JS (gz) | ≤ 350 KB (media SDK lazy-loaded post pre-join) |
-| Time to interactive pre-join | ≤ 2.5 s on mid-range Android / 4G |
-| Main-thread long tasks in room | none > 50 ms during playback |
-| Memory with 12 cams + content | ≤ 600 MB tab |
-| Frame drops in stage | 0 attributable to UI re-renders (React Profiler gate in CI) |
+| Budget                         | Target                                                      |
+| ------------------------------ | ----------------------------------------------------------- |
+| Landing JS (gz)                | ≤ 120 KB                                                    |
+| Room route initial JS (gz)     | ≤ 350 KB (media SDK lazy-loaded post pre-join)              |
+| Time to interactive pre-join   | ≤ 2.5 s on mid-range Android / 4G                           |
+| Main-thread long tasks in room | none > 50 ms during playback                                |
+| Memory with 12 cams + content  | ≤ 600 MB tab                                                |
+| Frame drops in stage           | 0 attributable to UI re-renders (React Profiler gate in CI) |
 
 ## 7. Browser extension design
 
@@ -132,11 +135,13 @@ extension/
     panel/                 Shadow-DOM side panel (Preact): cams (LiveKit), chat, controls
   popup/                   Join room, current status
 ```
+
 - Adapters implement one interface: `attach() · getState() · play(at) · pause(at) · seek(t) · setRate(r) · onEvent(cb) · mediaId()`.
 - **Remote-config kill switch** per adapter, plus a version pin, so a broken site fix ships without a store review.
 - Minimal permissions, no `<all_urls>`, a privacy statement for store review. The extension never reads page content beyond player state and title metadata.
 
 ## 8. Desktop app (Tauri)
+
 - Loads the same Next.js UI (static export of room routes) with a native bridge:
   - `capture.listSources()` → windows, screens, apps with audio
   - `capture.start({ sourceId, audio: 'app'|'system'|'none', fps, resolution })`
@@ -145,6 +150,7 @@ extension/
 - Auto-update (Tauri updater, signed), crash reporting, global hotkeys (push-to-talk, clip).
 
 ## 9. Accessibility
+
 - All controls keyboard-reachable; shortcuts: `M` mic, `V` cam, `K`/`Space` play-pause (when controller), `C` chat, `F` focus mode, `?` cheat sheet.
 - Live regions announce joins, hand raises and sync events; captions styled per WCAG.
 - Color contrast ≥ 4.5:1 for text on the dark surfaces defined in doc 16 (verified token pairs).
