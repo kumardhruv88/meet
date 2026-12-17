@@ -3,6 +3,8 @@ packages:
   - 'services/*'
   - 'packages/*'
 allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
   '@prisma/engines': true
   esbuild: true
   prisma: true
@@ -16,3 +18,14 @@ minimumReleaseAgeExclude:
   - '@nestjs/core@12.7.2'
   - '@nestjs/platform-fastify@12.7.2'
   - '@fastify/cookie@11.1.6'
+  - '@next/env@16.5.3'
+  - '@next/swc-darwin-arm64@16.5.3'
+  - '@next/swc-darwin-x64@16.5.3'
+  - '@next/swc-linux-arm64-gnu@16.5.3'
+  - '@next/swc-linux-arm64-musl@16.5.3'
+  - '@next/swc-linux-x64-gnu@16.5.3'
+  - '@next/swc-linux-x64-musl@16.5.3'
+  - '@next/swc-win32-arm64-msvc@16.5.3'
+  - '@next/swc-win32-x64-msvc@16.5.3'
+  - next-intl@4.17.4
+  - next@16.5.3

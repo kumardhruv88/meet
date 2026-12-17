@@ -34,3 +34,6 @@ storybook-static/
 
 # generated code
 packages/db/src/generated/
+
+# next.js
+apps/web/next-env.d.ts

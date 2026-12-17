@@ -1,0 +1,83 @@
+{
+  "meta": {
+    "title": "WatchAlong: watch together, in sync",
+    "description": "Watch films, shows and YouTube with friends on a video call. Every screen plays, pauses and seeks together."
+  },
+  "nav": {
+    "home": "WatchAlong home",
+    "signIn": "Sign in",
+    "language": "Language",
+    "switchTo": "हिन्दी",
+    "skip": "Skip to content"
+  },
+  "hero": {
+    "title": "Press play once. Everyone is in the same second.",
+    "lead": "Watch films, shows and YouTube with friends on a video call. Every screen starts, pauses and seeks together, and the movie sound stays clear over the chat.",
+    "start": "Start a room",
+    "codeLabel": "Room code",
+    "codePlaceholder": "abc-defg-hij…",
+    "join": "Join",
+    "codeInvalid": "Room codes look like abc-defg-hij.",
+    "note": "Free to use. Netflix, Prime Video and Disney+ Hotstar play on each person's own account."
+  },
+  "demo": {
+    "label": "Preview of a WatchAlong room: four friends watching the same film, all at the same timestamp.",
+    "windowTitle": "Friday movie night",
+    "watching": "Watching",
+    "chat": "Chat",
+    "controls": "Controls",
+    "pauseAll": "Pause for everyone",
+    "reactions": "Reactions",
+    "skipIntro": "Skip intro",
+    "mixer": "Audio mixer",
+    "movie": "Movie",
+    "voices": "Voices",
+    "sources": "Sources",
+    "screenShare": "Screen share",
+    "inSync": "In sync",
+    "you": "You",
+    "msg1": "this soundtrack though",
+    "msg2": "wait, rewind 10 seconds",
+    "msg3": "ok everyone's back at the same spot"
+  },
+  "sources": {
+    "title": "Everything you watch, together",
+    "lead": "Bring whatever you were going to watch anyway. WatchAlong picks the right way to keep everyone in step.",
+    "youtubeTitle": "YouTube and web video",
+    "youtubeBody": "Paste a link. The player loads for everyone and stays in step.",
+    "streamingTitle": "Netflix, Prime Video, Disney+ Hotstar",
+    "streamingBody": "Everyone watches on their own account while the WatchAlong browser extension keeps the players together. Protected video is never re-streamed.",
+    "filesTitle": "Your own files",
+    "filesBody": "Pick a file you all have, or stream one from your computer to the room.",
+    "screenTitle": "Screens, games and live streams",
+    "screenBody": "Share a window or a game with its sound, or go live to Twitch and YouTube from the room.",
+    "gamesTitle": "Cards and Ludo",
+    "gamesBody": "Play a round between episodes without leaving the call."
+  },
+  "sync": {
+    "title": "How everyone stays in the same second",
+    "step1": "You press play. The room schedules the start a moment ahead.",
+    "step2": "Every player starts at that exact moment, using a clock shared with the server.",
+    "step3": "Each player checks its position every few seconds and quietly nudges its speed if it drifts.",
+    "step4": "If someone buffers, the room can wait for them, so nobody watches ahead."
+  },
+  "closing": {
+    "title": "Your next movie night starts with a link.",
+    "start": "Start a room"
+  },
+  "footer": {
+    "tagline": "Made for watching together.",
+    "rights": "© {year} WatchAlong"
+  },
+  "notFound": {
+    "title": "This page isn't here",
+    "body": "The link may be old, or the room may have ended. Check the address, or go back to the start.",
+    "home": "Go to the home page"
+  },
+  "error": {
+    "title": "This page didn't load",
+    "body": "Something went wrong on our side. Try again; if it keeps happening, reload the page.",
+    "retry": "Try again",
+    "reference": "Reference: {digest}"
+  }
+}
