@@ -1,10 +1,29 @@
 import { getTranslations } from 'next-intl/server';
+import {
+  Clapperboard,
+  Dices,
+  FolderOpen,
+  MonitorPlay,
+  PlaySquare,
+  type LucideIcon,
+} from 'lucide-react';
 import { JoinByCode } from '../../components/join-by-code';
 import { PrimaryLink } from '../../components/primary-link';
+import { Reveal } from '../../components/reveal';
 import { RoomWindow } from '../../components/room-window';
 import { SiteFooter, SiteHeader } from '../../components/site-chrome';
 
-const SOURCES = ['youtube', 'streaming', 'files', 'screen', 'games'] as const;
+const SOURCES: {
+  key: 'youtube' | 'streaming' | 'files' | 'screen' | 'games';
+  icon: LucideIcon;
+  wide: boolean;
+}[] = [
+  { key: 'youtube', icon: PlaySquare, wide: true },
+  { key: 'streaming', icon: Clapperboard, wide: false },
+  { key: 'files', icon: FolderOpen, wide: false },
+  { key: 'screen', icon: MonitorPlay, wide: false },
+  { key: 'games', icon: Dices, wide: false },
+];
 const STEPS = ['step1', 'step2', 'step3', 'step4'] as const;
 
 export default async function LandingPage() {
@@ -40,28 +59,31 @@ export default async function LandingPage() {
       </div>
 
       <section aria-labelledby="sources" className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div>
-            <h2
-              id="sources"
-              className="text-[clamp(1.75rem,3.2vw,2.5rem)] font-semibold leading-tight tracking-[-0.025em]"
+        <Reveal className="max-w-[40rem]">
+          <h2
+            id="sources"
+            className="text-[clamp(1.75rem,3.2vw,2.5rem)] font-semibold leading-tight tracking-[-0.025em] text-balance"
+          >
+            {ts('title')}
+          </h2>
+          <p className="mt-4 max-w-[52ch] leading-relaxed text-fg-2">{ts('lead')}</p>
+        </Reveal>
+        <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {SOURCES.map(({ key, icon: Icon, wide }, i) => (
+            <Reveal
+              as="li"
+              key={key}
+              index={i % 3}
+              className={`wa-tile wa-card group relative overflow-hidden p-6 ${wide ? 'lg:col-span-2' : ''}`}
             >
-              {ts('title')}
-            </h2>
-            <p className="mt-4 max-w-[46ch] leading-relaxed text-fg-2">{ts('lead')}</p>
-          </div>
-          <dl className="divide-y divide-white/[0.07] border-y border-white/[0.07]">
-            {SOURCES.map((key) => (
-              <div
-                key={key}
-                className="grid gap-1 py-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
-              >
-                <dt className="font-medium text-fg-1">{ts(`${key}Title`)}</dt>
-                <dd className="leading-relaxed text-fg-2">{ts(`${key}Body`)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+              <span className="grid size-10 place-items-center rounded-[10px] bg-accent/15 text-accent transition-colors duration-300 group-hover:bg-accent-solid group-hover:text-white">
+                <Icon aria-hidden className="size-5" />
+              </span>
+              <h3 className="mt-5 text-[17px] font-medium">{ts(`${key}Title`)}</h3>
+              <p className="mt-2 max-w-[48ch] leading-relaxed text-fg-2">{ts(`${key}Body`)}</p>
+            </Reveal>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="sync" className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
@@ -73,20 +95,27 @@ export default async function LandingPage() {
         </h2>
         <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((key, i) => (
-            <li key={key} className="wa-tile p-5">
+            <Reveal
+              as="li"
+              key={key}
+              index={i}
+              className="wa-tile wa-card relative overflow-hidden p-5"
+            >
               <span className="text-sm font-semibold tabular-nums text-accent">{i + 1}</span>
               <p className="mt-3 leading-relaxed text-fg-2">{tsync(key)}</p>
-            </li>
+            </Reveal>
           ))}
         </ol>
       </section>
 
       <section className="wa-stage">
-        <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-5 py-24 sm:px-8">
-          <h2 className="max-w-[20ch] text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-tight tracking-[-0.03em]">
-            {tc('title')}
-          </h2>
-          <PrimaryLink href="/sign-in">{tc('start')}</PrimaryLink>
+        <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+          <Reveal className="flex flex-col items-start gap-6">
+            <h2 className="max-w-[20ch] text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-tight tracking-[-0.03em]">
+              {tc('title')}
+            </h2>
+            <PrimaryLink href="/sign-in">{tc('start')}</PrimaryLink>
+          </Reveal>
         </div>
       </section>
 

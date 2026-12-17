@@ -1,6 +1,7 @@
 import { MonitorUp, Pause, Play, Plus, SkipForward, Smile, Tv, Volume2 } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { FloatingReactions, LiveChat, Viewers, type ChatLine } from './demo-live';
 import { SyncClock, SyncProgress } from './sync-clock';
 
 /** Film time the demo starts at, and the film's length (for the scrubber). */
@@ -78,7 +79,7 @@ export async function RoomWindow() {
         </div>
         <p className="flex-1 text-center font-medium text-fg-1">{t('windowTitle')}</p>
         <span className="flex items-center gap-1.5 rounded-full bg-accent-solid px-2 py-0.5 text-[11px] font-medium text-white tabular-nums">
-          <span className="size-1.5 rounded-full bg-white" />
+          <span className="wa-live-dot size-1.5 rounded-full bg-white" />
           <SyncClock start={START} />
         </span>
       </div>
@@ -87,31 +88,7 @@ export async function RoomWindow() {
         {/* Who's watching */}
         <aside className="hidden md:block">
           <Heading action>{t('watching')}</Heading>
-          <ul className="space-y-1.5">
-            {viewers.map((v, i) => (
-              <li
-                key={v.name}
-                className={
-                  i === 0
-                    ? 'flex items-center gap-2 rounded-[10px] bg-accent px-2.5 py-2 text-[12px] text-white shadow-[0_8px_24px_-8px_rgb(255_69_69/0.7)]'
-                    : 'wa-tile flex items-center gap-2 px-2.5 py-2 text-[12px] text-fg-1'
-                }
-              >
-                <span
-                  className={`grid size-6 place-items-center rounded-full text-[10px] font-semibold ${i === 0 ? 'bg-white/25' : 'bg-white/10 text-fg-2'}`}
-                >
-                  {v.initials}
-                </span>
-                <span className="flex-1 truncate">
-                  {i === 0 ? `${v.name} (${t('you')})` : v.name}
-                </span>
-                <SyncClock
-                  start={START}
-                  className={`text-[10px] tabular-nums ${i === 0 ? 'text-white/85' : 'text-fg-3'}`}
-                />
-              </li>
-            ))}
-          </ul>
+          <Viewers viewers={viewers} start={START} you={t('you')} speaking={t('speaking')} />
         </aside>
 
         {/* The shared screen */}
@@ -125,9 +102,10 @@ export async function RoomWindow() {
             <div className="absolute inset-x-0 top-0 h-[7%] bg-black" />
             <div className="absolute inset-x-0 bottom-0 h-[7%] bg-black" />
             <span className="absolute left-3 top-[10%] flex items-center gap-1 rounded-full bg-accent-solid px-2 py-0.5 text-[10px] font-medium text-white">
-              <span className="size-1.5 rounded-full bg-white" />
+              <span className="wa-live-dot size-1.5 rounded-full bg-white" />
               {t('inSync')}
             </span>
+            <FloatingReactions />
             <div className="absolute inset-x-4 bottom-[11%] flex items-center gap-3 text-[10px] text-white/85">
               <Play className="size-3.5 fill-current" />
               <SyncProgress start={START} duration={DURATION} />
@@ -170,20 +148,7 @@ export async function RoomWindow() {
         {/* Chat */}
         <aside className="hidden lg:block">
           <Heading>{t('chat')}</Heading>
-          <ul className="space-y-3 text-[11.5px] leading-snug">
-            <li>
-              <span className="font-medium text-[#ff8a8a]">Arjun</span>{' '}
-              <span className="text-fg-2">{t('msg1')}</span>
-            </li>
-            <li>
-              <span className="font-medium text-[#a7c4ff]">Sara</span>{' '}
-              <span className="text-fg-2">{t('msg2')}</span>
-            </li>
-            <li>
-              <span className="font-medium text-[#ffd08a]">Kabir</span>{' '}
-              <span className="text-fg-2">{t('msg3')}</span>
-            </li>
-          </ul>
+          <LiveChat script={t.raw('script') as ChatLine[]} typing={t.raw('typing') as string} />
         </aside>
       </div>
     </figure>

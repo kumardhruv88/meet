@@ -36,9 +36,58 @@
     "screenShare": "Screen share",
     "inSync": "In sync",
     "you": "You",
-    "msg1": "this soundtrack though",
-    "msg2": "wait, rewind 10 seconds",
-    "msg3": "ok everyone's back at the same spot"
+    "typing": "{name} is typing…",
+    "speaking": "speaking",
+    "script": [
+      {
+        "who": "Arjun",
+        "text": "this soundtrack though"
+      },
+      {
+        "who": "Sara",
+        "text": "wait, rewind 10 seconds"
+      },
+      {
+        "who": "Kabir",
+        "text": "ok everyone’s back at the same spot"
+      },
+      {
+        "who": "Priya",
+        "text": "🔥🔥🔥"
+      },
+      {
+        "who": "Arjun",
+        "text": "the drone shot over the dunes 😮"
+      },
+      {
+        "who": "Sara",
+        "text": "why is nobody talking about the score"
+      },
+      {
+        "who": "Kabir",
+        "text": "pausing for snacks in 5?"
+      },
+      {
+        "who": "Priya",
+        "text": "skip intro next episode pls"
+      },
+      {
+        "who": "Arjun",
+        "text": "THAT twist"
+      },
+      {
+        "who": "Sara",
+        "text": "called it 20 minutes ago"
+      },
+      {
+        "who": "Kabir",
+        "text": "ludo after this?"
+      },
+      {
+        "who": "Priya",
+        "text": "deal 🎲"
+      }
+    ]
   },
   "sources": {
     "title": "Everything you watch, together",
