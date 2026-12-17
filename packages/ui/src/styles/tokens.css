@@ -1,0 +1,115 @@
+/*
+ * Crimson Night design tokens (docs/16) for Tailwind CSS v4.
+ * Import once in the app:  @import "tailwindcss"; @import "@watchalong/ui/tokens.css";
+ * Keep in sync with src/tokens.ts (enforced by tokens.test.ts).
+ */
+
+@theme {
+  --color-bg: #0b0607;
+  --color-surface-1: rgb(255 255 255 / 0.04);
+  --color-surface-2: rgb(255 255 255 / 0.07);
+  --color-surface-3: rgb(255 255 255 / 0.1);
+  --color-surface-tint: rgb(60 16 18 / 0.55);
+  --color-surface-solid: #1e1214;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.14);
+  --color-accent: #ff4545;
+  --color-accent-solid: #dc2f34;
+  --color-accent-solid-hover: #d42a2f;
+  --color-accent-solid-press: #bf2429;
+  --color-accent-soft: rgb(255 69 69 / 0.16);
+  --color-fg-1: #f5f5f5;
+  --color-fg-2: #a1a1aa;
+  --color-fg-3: #8a8a93;
+  --color-fg-disabled: #5a5a63;
+  --color-success: #22c55e;
+  --color-warning: #f5b70a;
+  --color-info: #38bdf8;
+  --color-violet: #9b6bff;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --shadow-accent: 0 8px 32px -8px rgb(255 69 69 / 0.55);
+  --shadow-pop: 0 12px 40px -12px rgb(0 0 0 / 0.6);
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-live-pulse: live-pulse 1.6s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes live-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-fg-1);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Crimson light bleeding in from the edges; static, never behind playing video. */
+  .wa-glow {
+    background-image:
+      radial-gradient(60% 50% at 85% 10%, rgb(179 18 27 / 0.55), transparent 70%),
+      radial-gradient(50% 60% at 15% 100%, rgb(122 10 18 / 0.45), transparent 70%);
+  }
+
+  .wa-glass {
+    background-color: var(--color-surface-1);
+    border: 1px solid var(--color-line);
+    backdrop-filter: blur(20px) saturate(140%);
+  }
+
+  @supports not (backdrop-filter: blur(1px)) {
+    .wa-glass {
+      background-color: var(--color-surface-solid);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .wa-glass {
+      background-color: var(--color-surface-solid);
+      backdrop-filter: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
