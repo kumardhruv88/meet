@@ -259,6 +259,19 @@ importers:
         specifier: ^5.0.0
         version: 5.0.0
 
+  packages/protocol:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@watchalong/sync-engine':
+        specifier: workspace:*
+        version: link:../sync-engine
+      fast-check:
+        specifier: ^5.0.0
+        version: 5.0.0
+
   packages/sync-engine:
     devDependencies:
       fast-check:

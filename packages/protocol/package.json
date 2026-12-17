@@ -1,0 +1,31 @@
+{
+  "name": "@watchalong/protocol",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared wire protocol: zod schemas and types for REST errors and realtime WebSocket events.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@watchalong/sync-engine": "workspace:*",
+    "fast-check": "^5.0.0"
+  }
+}
