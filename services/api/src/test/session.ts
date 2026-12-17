@@ -18,5 +18,5 @@ export async function actAs(app: NestFastifyApplication, db: Db, username: strin
       headers: { authorization: `Bearer ${token}` },
       ...(payload ? { payload } : {}),
     });
-  return { user, call };
+  return { user, call, token };
 }

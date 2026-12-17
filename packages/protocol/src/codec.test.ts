@@ -165,6 +165,17 @@ describe('chat events', () => {
     ).toBe(false);
   });
 
+  it('lets a message be only a GIF, images or a poll, and validates polls', () => {
+    const send = (d: object) =>
+      decodeClientMessage(frame({ t: 'chat.send', d: { clientId: 'c', ...d } })).ok;
+    expect(send({})).toBe(false);
+    expect(send({ gifId: '123' })).toBe(true);
+    expect(send({ gifId: 'https://evil.example/x.gif' })).toBe(false);
+    expect(send({ attachmentIds: [id] })).toBe(true);
+    expect(send({ poll: { question: 'Next?', options: ['A', 'B'] } })).toBe(true);
+    expect(send({ poll: { question: 'Next?', options: ['A'] } })).toBe(false);
+  });
+
   it('accepts emoji reactions only', () => {
     const react = (emoji: string) =>
       decodeClientMessage(frame({ t: 'chat.react', d: { messageId: id, emoji, on: true } })).ok;

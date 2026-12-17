@@ -1,6 +1,29 @@
 import type { Db } from '../client.js';
 import { isUniqueViolation } from '../errors.js';
-import type { Message, MessageReaction } from '../generated/client.js';
+import {
+  Prisma,
+  type Attachment,
+  type Message,
+  type MessageKind,
+  type MessageReaction,
+  type Poll,
+  type PollVote,
+} from '../generated/client.js';
+
+/* JSON column shapes are type aliases on purpose: Prisma's JSON input needs an
+   index signature, which interfaces do not get implicitly. */
+/** A GIF as stored on a message (JSON column). */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type GifData = { id: string; url: string; preview: string; width: number; height: number };
+/** A link preview as stored on a message (JSON column). */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type LinkPreviewData = {
+  url: string;
+  title: string | null;
+  description: string | null;
+  image: string | null;
+  siteName: string | null;
+};
 
 export interface NewMessage {
   roomId: string;
@@ -11,16 +34,33 @@ export interface NewMessage {
   spoiler?: boolean | undefined;
   mediaTs?: number | undefined;
   mediaId?: string | undefined;
+  kind?: MessageKind | undefined;
+  gif?: GifData | undefined;
+  poll?: { question: string; options: string[] } | undefined;
+  /** Uploads by the author in this room, not yet attached to a message. */
+  attachmentIds?: string[] | undefined;
 }
 
 export type MessageRecord = Message & {
   author: { displayName: string } | null;
   reactions: Pick<MessageReaction, 'emoji' | 'userId'>[];
+  attachments: Attachment[];
+  poll: (Poll & { votes: Pick<PollVote, 'userId' | 'option'>[] }) | null;
 };
+
+/** Thrown when attachment ids are not the author's unsent uploads in this room. */
+export class AttachmentMismatchError extends Error {
+  constructor() {
+    super('Attachments are not available for this message');
+    this.name = 'AttachmentMismatchError';
+  }
+}
 
 const include = {
   author: { select: { displayName: true } },
   reactions: { select: { emoji: true, userId: true }, orderBy: { createdAt: 'asc' } },
+  attachments: { orderBy: { createdAt: 'asc' } },
+  poll: { include: { votes: { select: { userId: true, option: true } } } },
 } as const;
 
 export const MAX_PAGE = 100;
@@ -34,19 +74,41 @@ export class MessagesRepository {
    * original row with `created: false` instead of a duplicate.
    */
   async create(input: NewMessage): Promise<{ message: MessageRecord; created: boolean }> {
+    const attachmentIds = input.attachmentIds ?? [];
     try {
-      const message = await this.db.message.create({
-        data: {
-          roomId: input.roomId,
-          authorId: input.authorId,
-          clientId: input.clientId,
-          body: input.body,
-          replyToId: input.replyToId ?? null,
-          spoiler: input.spoiler ?? false,
-          mediaTs: input.mediaTs ?? null,
-          mediaId: input.mediaId ?? null,
-        },
-        include,
+      const message = await this.db.$transaction(async (tx) => {
+        const created = await tx.message.create({
+          data: {
+            roomId: input.roomId,
+            authorId: input.authorId,
+            clientId: input.clientId,
+            kind: input.kind ?? 'text',
+            body: input.body,
+            replyToId: input.replyToId ?? null,
+            spoiler: input.spoiler ?? false,
+            mediaTs: input.mediaTs ?? null,
+            mediaId: input.mediaId ?? null,
+            ...(input.gif === undefined ? {} : { gif: input.gif }),
+            ...(input.poll === undefined
+              ? {}
+              : {
+                  poll: { create: { question: input.poll.question, options: input.poll.options } },
+                }),
+          },
+        });
+        if (attachmentIds.length > 0) {
+          const bound = await tx.attachment.updateMany({
+            where: {
+              id: { in: attachmentIds },
+              roomId: input.roomId,
+              uploaderId: input.authorId,
+              messageId: null,
+            },
+            data: { messageId: created.id },
+          });
+          if (bound.count !== new Set(attachmentIds).size) throw new AttachmentMismatchError();
+        }
+        return tx.message.findUniqueOrThrow({ where: { id: created.id }, include });
       });
       return { message, created: true };
     } catch (error) {
@@ -81,12 +143,74 @@ export class MessagesRepository {
     return this.db.message.update({ where: { id }, data: { body, editedAt: now }, include });
   }
 
-  /** Tombstone: the row stays (replies and order keep working), the content goes. */
-  async remove(id: string, now = new Date()): Promise<void> {
+  setPreview(id: string, preview: LinkPreviewData): Promise<MessageRecord> {
+    return this.db.message.update({ where: { id }, data: { preview }, include });
+  }
+
+  /** Records (or with `option` null, withdraws) a vote; returns every vote afterwards. */
+  async vote(
+    messageId: string,
+    userId: string,
+    option: number | null,
+  ): Promise<Pick<PollVote, 'userId' | 'option'>[]> {
+    if (option === null) {
+      await this.db.pollVote.deleteMany({ where: { messageId, userId } });
+    } else {
+      await this.db.pollVote.upsert({
+        where: { messageId_userId: { messageId, userId } },
+        create: { messageId, userId, option },
+        update: { option, votedAt: new Date() },
+      });
+    }
+    return this.db.pollVote.findMany({
+      where: { messageId },
+      select: { userId: true, option: true },
+    });
+  }
+
+  /** Stores an uploaded file's record (unbound until a message uses it). */
+  createAttachment(data: {
+    id: string;
+    roomId: string;
+    uploaderId: string;
+    key: string;
+    thumbKey: string;
+    mime: string;
+    bytes: number;
+    width: number;
+    height: number;
+  }): Promise<Attachment> {
+    return this.db.attachment.create({ data });
+  }
+
+  /** Unsent uploads older than `before` (to delete their files, then the rows). */
+  staleAttachments(before: Date, take = 100): Promise<Attachment[]> {
+    return this.db.attachment.findMany({
+      where: { messageId: null, createdAt: { lt: before } },
+      take,
+    });
+  }
+
+  async deleteAttachments(ids: string[]): Promise<void> {
+    await this.db.attachment.deleteMany({ where: { id: { in: ids } } });
+  }
+
+  /**
+   * Tombstone: the row stays (replies and order keep working), the content goes.
+   * Returns the storage keys of removed attachments so their files can be deleted.
+   */
+  async remove(id: string, now = new Date()): Promise<string[]> {
+    const attachments = await this.db.attachment.findMany({ where: { messageId: id } });
     await this.db.$transaction([
       this.db.messageReaction.deleteMany({ where: { messageId: id } }),
-      this.db.message.update({ where: { id }, data: { body: '', deletedAt: now } }),
+      this.db.attachment.deleteMany({ where: { messageId: id } }),
+      this.db.poll.deleteMany({ where: { messageId: id } }),
+      this.db.message.update({
+        where: { id },
+        data: { body: '', deletedAt: now, gif: Prisma.DbNull, preview: Prisma.DbNull },
+      }),
     ]);
+    return attachments.flatMap((a) => [a.key, a.thumbKey]);
   }
 
   /** Adds or removes one user's emoji; returns the message's reactions afterwards. */

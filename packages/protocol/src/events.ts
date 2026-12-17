@@ -56,13 +56,51 @@ export const ChatReactions = z
   .array(z.object({ emoji: Emoji, userIds: z.array(Id).max(200) }))
   .max(50);
 
+const HttpsUrl = z.url({ protocol: /^https$/ }).max(2048);
+
+export const ChatGif = z.object({
+  id: z.string().min(1).max(64),
+  url: HttpsUrl,
+  preview: HttpsUrl,
+  width: z.number().int().positive().max(4096),
+  height: z.number().int().positive().max(4096),
+});
+
+export const LinkPreview = z.object({
+  url: z.url({ protocol: /^https?$/ }).max(2048),
+  title: z.string().max(300).nullable(),
+  description: z.string().max(500).nullable(),
+  image: HttpsUrl.nullable(),
+  siteName: z.string().max(100).nullable(),
+});
+
+export const ChatAttachment = z.object({
+  id: Id,
+  url: z.url().max(2048),
+  thumbUrl: z.url().max(2048),
+  mime: z.string().max(100),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+export const POLL_MAX_OPTIONS = 10;
+
+export const ChatPoll = z.object({
+  question: z.string().max(300),
+  /** Each option's label and who voted for it. */
+  options: z
+    .array(z.object({ text: z.string().max(100), voterIds: z.array(Id).max(500) }))
+    .max(POLL_MAX_OPTIONS),
+  closesAt: Millis.nullable(),
+});
+
 export const ChatMessage = z.object({
   id: Id,
   clientId: ClientMessageId,
   /** Null for system messages and deleted accounts. */
   authorId: Id.nullable(),
   authorName: z.string().max(50).nullable(),
-  kind: z.enum(['text', 'system']),
+  kind: z.enum(['text', 'system', 'gif', 'poll']),
   /** Empty once deleted. */
   text: z.string().max(CHAT_MAX_LENGTH),
   replyTo: Id.nullable(),
@@ -73,6 +111,10 @@ export const ChatMessage = z.object({
   editedAt: Millis.nullable(),
   deleted: z.boolean(),
   reactions: ChatReactions,
+  gif: ChatGif.nullable(),
+  preview: LinkPreview.nullable(),
+  attachments: z.array(ChatAttachment).max(4),
+  poll: ChatPoll.nullable(),
 });
 export type ChatMessageWire = z.infer<typeof ChatMessage>;
 
@@ -93,14 +135,46 @@ export const clientEvents = {
     adPlaying: z.boolean().default(false),
   }),
   resume: z.object({ lastSeq: z.number().int().min(0) }),
-  'chat.send': z.object({
-    /** Stable across retries: the server stores a message once per client id. */
-    clientId: ClientMessageId,
-    text: ChatText,
-    replyTo: Id.optional(),
-    spoiler: z.boolean().default(false),
-    mediaTs: Position.optional(),
-    mediaId: MediaId.optional(),
+  'chat.send': z
+    .object({
+      /** Stable across retries: the server stores a message once per client id. */
+      clientId: ClientMessageId,
+      /** May be empty when the message carries a GIF, images or a poll. */
+      text: z.string().trim().max(CHAT_MAX_LENGTH).default(''),
+      replyTo: Id.optional(),
+      spoiler: z.boolean().default(false),
+      mediaTs: Position.optional(),
+      mediaId: MediaId.optional(),
+      /** A GIF id from `/v1/gifs`; the server looks it up (clients never send URLs). */
+      gifId: z
+        .string()
+        .regex(/^\d{1,32}$/)
+        .optional(),
+      attachmentIds: z.array(Id).min(1).max(4).optional(),
+      poll: z
+        .object({
+          question: z.string().trim().min(1).max(300),
+          options: z.array(z.string().trim().min(1).max(100)).min(2).max(POLL_MAX_OPTIONS),
+        })
+        .optional(),
+    })
+    .refine(
+      (m) =>
+        m.text !== '' ||
+        m.gifId !== undefined ||
+        m.attachmentIds !== undefined ||
+        m.poll !== undefined,
+      { error: 'a message needs text, a GIF, images or a poll', path: ['text'] },
+    ),
+  /** Vote for an option, or `null` to take the vote back. */
+  'chat.vote': z.object({
+    messageId: Id,
+    option: z
+      .number()
+      .int()
+      .min(0)
+      .max(POLL_MAX_OPTIONS - 1)
+      .nullable(),
   }),
   'chat.edit': z.object({ messageId: Id, text: ChatText }),
   'chat.delete': z.object({ messageId: Id }),
@@ -142,6 +216,8 @@ export const serverEvents = {
   'chat.updated': z.object({ id: Id, text: ChatText, editedAt: Millis }),
   'chat.deleted': z.object({ id: Id }),
   'chat.reactions': z.object({ messageId: Id, reactions: ChatReactions }),
+  'chat.preview': z.object({ id: Id, preview: LinkPreview }),
+  'chat.poll': z.object({ messageId: Id, poll: ChatPoll }),
   /** Not sequenced or replayed: only meaningful right now. */
   'chat.typing': z.object({ participantId: ParticipantId, displayName: z.string().min(1).max(50) }),
   'sync.correct': z.union([

@@ -3,8 +3,13 @@ export type { CreateDbOptions, Db } from './client.js';
 export { isNotFound, isUniqueViolation, retryOnUniqueViolation } from './errors.js';
 export { AuditRepository } from './repositories/audit.js';
 export type { AuditAction, AuditData, AuditEntry, AuditJson } from './repositories/audit.js';
-export { MAX_PAGE, MessagesRepository } from './repositories/messages.js';
-export type { MessageRecord, NewMessage } from './repositories/messages.js';
+export { AttachmentMismatchError, MAX_PAGE, MessagesRepository } from './repositories/messages.js';
+export type {
+  GifData,
+  LinkPreviewData,
+  MessageRecord,
+  NewMessage,
+} from './repositories/messages.js';
 export { RoomsRepository } from './repositories/rooms.js';
 export type { NewRoom } from './repositories/rooms.js';
 export { SessionsRepository } from './repositories/sessions.js';
@@ -14,6 +19,7 @@ export type { IdentityInput, RandomBytes } from './repositories/users.js';
 export { USERNAME_PATTERN, normalizeEmail, usernameBase, withSuffix } from './usernames.js';
 export { Prisma } from './generated/client.js';
 export type {
+  Attachment,
   AuditLog,
   AuthIdentity,
   AuthProvider,
@@ -22,6 +28,8 @@ export type {
   Message,
   MessageKind,
   MessageReaction,
+  Poll,
+  PollVote,
   RoomJoinRequest,
   Room,
   RoomAccess,

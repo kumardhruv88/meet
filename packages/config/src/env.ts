@@ -78,6 +78,12 @@ const envSchema = z
     R2_ACCESS_KEY_ID: z.string().min(1).optional(),
     R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     R2_BUCKET: z.string().min(1).optional(),
+    /** Public base URL of the bucket (custom domain on R2); files are served by the API otherwise. */
+    STORAGE_PUBLIC_URL: z.url().optional(),
+    /** Tenor GIF search (free key, Google Cloud console); GIFs are off without it. */
+    TENOR_API_KEY: z.string().min(1).optional(),
+    /** Google Safe Browsing (free key); link previews skip the check without it. */
+    SAFE_BROWSING_API_KEY: z.string().min(1).optional(),
 
     TMDB_API_KEY: z.string().min(1).optional(),
     OMDB_API_KEY: z.string().min(1).optional(),

@@ -248,7 +248,8 @@ export class RealtimeGateway implements OnModuleDestroy {
       case 'chat.send':
       case 'chat.edit':
       case 'chat.delete':
-      case 'chat.react': {
+      case 'chat.react':
+      case 'chat.vote': {
         if (!this.allowChat(conn, now)) {
           this.reply(conn, msg.id, problem('RATE_LIMITED', { detail: 'Slow down a little.' }));
           return;
@@ -257,7 +258,8 @@ export class RealtimeGateway implements OnModuleDestroy {
         if (msg.t === 'chat.send') await this.chat.send(actor, msg.d);
         else if (msg.t === 'chat.edit') await this.chat.edit(actor, msg.d);
         else if (msg.t === 'chat.delete') await this.chat.remove(actor, msg.d);
-        else await this.chat.react(actor, msg.d);
+        else if (msg.t === 'chat.react') await this.chat.react(actor, msg.d);
+        else await this.chat.vote(actor, msg.d);
         this.reply(conn, msg.id);
         return;
       }

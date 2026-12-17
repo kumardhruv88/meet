@@ -10,6 +10,11 @@ export interface PendingMessage {
   createdAt: number;
   status: 'sending' | 'failed';
   error?: string;
+  /** A GIF picked from the proxy (sent by id; `preview` only for display). */
+  gif?: { id: string; preview: string };
+  /** Images already uploaded; sent by id. */
+  attachments?: { id: string; thumbUrl: string }[];
+  poll?: { question: string; options: string[] };
 }
 
 export interface ChatState {
@@ -106,7 +111,35 @@ export function applyChatEvent(
       store.setState((s) => {
         const m = s.byId[message.d.id];
         if (m === undefined) return s;
-        return { byId: { ...s.byId, [m.id]: { ...m, text: '', deleted: true, reactions: [] } } };
+        return {
+          byId: {
+            ...s.byId,
+            [m.id]: {
+              ...m,
+              text: '',
+              deleted: true,
+              reactions: [],
+              gif: null,
+              preview: null,
+              attachments: [],
+              poll: null,
+            },
+          },
+        };
+      });
+      return;
+    case 'chat.preview':
+      store.setState((s) => {
+        const m = s.byId[message.d.id];
+        if (m === undefined || m.deleted) return s;
+        return { byId: { ...s.byId, [m.id]: { ...m, preview: message.d.preview } } };
+      });
+      return;
+    case 'chat.poll':
+      store.setState((s) => {
+        const m = s.byId[message.d.messageId];
+        if (m === undefined || m.deleted) return s;
+        return { byId: { ...s.byId, [m.id]: { ...m, poll: message.d.poll } } };
       });
       return;
     case 'chat.reactions':

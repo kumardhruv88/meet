@@ -337,6 +337,26 @@
     "chat_markSpoiler": "Mark as spoiler",
     "chat_spoilerHidden": "Spoiler, activate to reveal",
     "chat_typingOne": "{name} is typing…",
-    "chat_typingMany": "{name} and {count, plural, one {# other} other {# others}} are typing…"
+    "chat_typingMany": "{name} and {count, plural, one {# other} other {# others}} are typing…",
+    "chat_gif": "GIF",
+    "chat_poll": "Create a poll",
+    "chat_attachImage": "Attach images",
+    "chat_attachments": "Images to send",
+    "chat_removeImage": "Remove image",
+    "chat_uploading": "Uploading image",
+    "chat_uploadFailed": "That image could not be uploaded.",
+    "chat_imageTooLarge": "Images can be up to 10 MB.",
+    "chat_openImage": "Open full image",
+    "chat_gifSearch": "Search GIFs",
+    "chat_gifNone": "No GIFs found.",
+    "chat_gifError": "GIFs are not available right now.",
+    "chat_gifAttribution": "Powered by Tenor",
+    "chat_loading": "Loading…",
+    "chat_pollQuestion": "Ask a question",
+    "chat_pollOption": "Option {n}",
+    "chat_pollAdd": "Add option",
+    "chat_pollCreate": "Send poll",
+    "chat_pollVotes": "{count, plural, one {# vote} other {# votes}}",
+    "chat_pollClosed": "Closed"
   }
 }

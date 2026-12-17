@@ -337,6 +337,26 @@
     "chat_markSpoiler": "स्पॉइलर के रूप में चिह्नित करें",
     "chat_spoilerHidden": "स्पॉइलर, दिखाने के लिए दबाएँ",
     "chat_typingOne": "{name} लिख रहे हैं…",
-    "chat_typingMany": "{name} और {count, plural, one {# अन्य} other {# अन्य}} लिख रहे हैं…"
+    "chat_typingMany": "{name} और {count, plural, one {# अन्य} other {# अन्य}} लिख रहे हैं…",
+    "chat_gif": "GIF",
+    "chat_poll": "पोल बनाएँ",
+    "chat_attachImage": "इमेज जोड़ें",
+    "chat_attachments": "भेजी जाने वाली इमेज",
+    "chat_removeImage": "इमेज हटाएँ",
+    "chat_uploading": "इमेज अपलोड हो रही है",
+    "chat_uploadFailed": "यह इमेज अपलोड नहीं हो सकी।",
+    "chat_imageTooLarge": "इमेज 10 MB तक की हो सकती है।",
+    "chat_openImage": "पूरी इमेज खोलें",
+    "chat_gifSearch": "GIF खोजें",
+    "chat_gifNone": "कोई GIF नहीं मिला।",
+    "chat_gifError": "अभी GIF उपलब्ध नहीं हैं।",
+    "chat_gifAttribution": "Tenor द्वारा",
+    "chat_loading": "लोड हो रहा है…",
+    "chat_pollQuestion": "सवाल पूछें",
+    "chat_pollOption": "विकल्प {n}",
+    "chat_pollAdd": "विकल्प जोड़ें",
+    "chat_pollCreate": "पोल भेजें",
+    "chat_pollVotes": "{count, plural, one {# वोट} other {# वोट}}",
+    "chat_pollClosed": "बंद"
   }
 }

@@ -46,7 +46,13 @@ export const CLOSE = { INVALID_TICKET: 4001, REMOVED: 4003, RATE_LIMITED: 4008 }
 
 /** Commands the server acknowledges. */
 export type AckedEvent =
-  'presence.update' | 'sync.cmd' | 'chat.send' | 'chat.edit' | 'chat.delete' | 'chat.react';
+  | 'presence.update'
+  | 'sync.cmd'
+  | 'chat.send'
+  | 'chat.edit'
+  | 'chat.delete'
+  | 'chat.react'
+  | 'chat.vote';
 
 /** Hints that only matter right now: never queued, never acked. */
 export type TransientEvent = 'sync.report' | 'chat.typing';

@@ -20,7 +20,7 @@ Docker Desktop is too heavy for the development laptop, so local development use
 | Postgres 16    | **Neon free tier** dev branch (pgvector included)                      | Or native Windows installer; tests use in-process **PGlite** (WASM)     |
 | Redis 7        | **Upstash free tier**                                                  | Or Memurai Developer (native Windows); unit tests use an in-memory fake |
 | LiveKit        | Native `livekit-server.exe --dev` (single binary from GitHub releases) | Or LiveKit Cloud free tier                                              |
-| Object storage | Local filesystem storage driver                                        | Same interface as the R2/S3 driver used in prod                         |
+| Object storage | Local filesystem storage driver (`STORAGE_DIR`, served at `/v1/files`) | Same interface as the R2/S3 driver used in prod                         |
 | Email          | Native **Mailpit** binary (fake SMTP + web UI on :8025)                | Single exe, ~20 MB RAM                                                  |
 | Search (later) | Postgres full-text first; Meilisearch native binary when needed        |                                                                         |
 

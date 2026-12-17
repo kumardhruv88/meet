@@ -86,6 +86,8 @@ model User {
   messages         Message[]
   messageReactions MessageReaction[]
   roomReadStates   RoomReadState[]
+  attachments      Attachment[]
+  pollVotes        PollVote[]
 
   @@index([isGuest, createdAt])
   @@map("users")
@@ -149,6 +151,7 @@ model Room {
   joinRequests RoomJoinRequest[]
   messages     Message[]
   readStates   RoomReadState[]
+  attachments  Attachment[]
 
   @@index([ownerId, lastActiveAt(sort: Desc)])
   @@map("rooms")
@@ -225,6 +228,8 @@ model RoomJoinRequest {
 enum MessageKind {
   text
   system
+  gif
+  poll
 
   @@map("message_kind")
 }
@@ -244,15 +249,21 @@ model Message {
   /// Playback position when sent, for timestamp links.
   mediaTs   Float?      @map("media_ts")
   mediaId   String?     @map("media_id")
+  /// GIF chosen from the proxy: {id, url, preview, width, height} (server-resolved).
+  gif       Json?
+  /// Link preview fetched after sending: {url, title, description, image, siteName}.
+  preview   Json?
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   editedAt  DateTime?   @map("edited_at") @db.Timestamptz(3)
   deletedAt DateTime?   @map("deleted_at") @db.Timestamptz(3)
 
-  room      Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  author    User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  replyTo   Message?          @relation("Reply", fields: [replyToId], references: [id], onDelete: SetNull)
-  replies   Message[]         @relation("Reply")
-  reactions MessageReaction[]
+  room        Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author      User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  replyTo     Message?          @relation("Reply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies     Message[]         @relation("Reply")
+  reactions   MessageReaction[]
+  attachments Attachment[]
+  poll        Poll?
 
   @@unique([roomId, clientId])
   @@index([roomId, id(sort: Desc)])
@@ -285,4 +296,55 @@ model RoomReadState {
   @@id([roomId, userId])
   @@index([userId])
   @@map("room_read_states")
+}
+
+/// Uploaded image, re-encoded by the API. Unbound (message_id null) until sent;
+/// unbound uploads older than a day are swept.
+model Attachment {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  roomId     String   @map("room_id") @db.Uuid
+  uploaderId String?  @map("uploader_id") @db.Uuid
+  messageId  String?  @map("message_id") @db.Uuid
+  key        String   @unique
+  thumbKey   String   @map("thumb_key")
+  mime       String
+  bytes      Int
+  width      Int
+  height     Int
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room     Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  uploader User?    @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  message  Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([roomId, createdAt])
+  @@map("attachments")
+}
+
+model Poll {
+  messageId String    @id @map("message_id") @db.Uuid
+  question  String
+  /// Option labels, 2–10.
+  options   String[]
+  closesAt  DateTime? @map("closes_at") @db.Timestamptz(3)
+
+  message Message    @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  votes   PollVote[]
+
+  @@map("polls")
+}
+
+/// One vote per person per poll (changing a vote replaces it).
+model PollVote {
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  option    Int
+  votedAt   DateTime @default(now()) @map("voted_at") @db.Timestamptz(3)
+
+  poll Poll @relation(fields: [messageId], references: [messageId], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@map("poll_votes")
 }

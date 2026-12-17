@@ -24,6 +24,7 @@ import type { Mail, Mailer } from '../mailer.js';
 import type { FetchFn } from '../auth/oauth.js';
 import type { ReadinessCheck } from '../health/readiness.js';
 import { RecordingMediaAdmin, type MediaAdmin } from '../rooms/media-admin.js';
+import { memoryStorage, type Storage } from '../storage/storage.js';
 
 export const testEnv = loadEnv({
   NODE_ENV: 'test',
@@ -88,6 +89,7 @@ export interface TestDeps {
   fetch?: FetchFn;
   bus?: RoomBus;
   media?: MediaAdmin;
+  storage?: Storage;
 }
 
 export function createTestApp(
@@ -103,6 +105,7 @@ export function createTestApp(
     mailer: deps.mailer ?? new FakeMailer(),
     bus: deps.bus ?? memoryRoomBus(),
     media: deps.media ?? new RecordingMediaAdmin(),
+    storage: deps.storage ?? memoryStorage(`${env.API_URL}/v1/files`),
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
     readinessChecks,
     imports: [ProbeModule],

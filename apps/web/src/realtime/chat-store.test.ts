@@ -25,6 +25,10 @@ const msg = (n: number, authorId = 'other', clientId = `c${String(n)}`): ChatMes
   editedAt: null,
   deleted: false,
   reactions: [],
+  gif: null,
+  preview: null,
+  attachments: [],
+  poll: null,
 });
 
 describe('chat store', () => {
@@ -88,6 +92,28 @@ describe('chat store', () => {
     const before = store.getState();
     applyChatEvent(store, { t: 'chat.deleted', seq: 5, d: { id: msg(9).id } }, 'me');
     expect(store.getState()).toBe(before);
+  });
+
+  it('adds link previews and poll results; deleting clears all media', () => {
+    const store = createChatStore();
+    const m = msg(1);
+    upsertMessages(store, [m]);
+    const preview = {
+      url: 'https://a.example/',
+      title: 'A',
+      description: null,
+      image: null,
+      siteName: null,
+    };
+    applyChatEvent(store, { t: 'chat.preview', seq: 2, d: { id: m.id, preview } }, null);
+    const poll = { question: 'Q', options: [{ text: 'a', voterIds: ['u'] }], closesAt: null };
+    applyChatEvent(store, { t: 'chat.poll', seq: 3, d: { messageId: m.id, poll } }, null);
+    expect(store.getState().byId[m.id]).toMatchObject({ preview, poll });
+    applyChatEvent(store, { t: 'chat.poll', seq: 4, d: { messageId: 'nope', poll } }, null);
+    applyChatEvent(store, { t: 'chat.deleted', seq: 5, d: { id: m.id } }, null);
+    expect(store.getState().byId[m.id]).toMatchObject({ preview: null, poll: null, deleted: true });
+    applyChatEvent(store, { t: 'chat.preview', seq: 6, d: { id: m.id, preview } }, null);
+    expect(store.getState().byId[m.id]?.preview).toBeNull();
   });
 
   it('shows typing for others until it expires or they send', () => {

@@ -5,16 +5,22 @@ import {
   HttpCode,
   Inject,
   Param,
+  Post,
   Put,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import { RoomSlug } from '@watchalong/protocol';
 import { z } from 'zod';
 import type { AccessClaims } from '../auth/access-tokens.js';
 import { AuthGuard, CurrentUser } from '../auth/guards.js';
+import { fail } from '../common/http.js';
+import { RateLimit } from '../common/rate-limit.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { ChatService } from './chat.service.js';
+import { IMAGE_MAX_BYTES } from './images.js';
 
 const HistoryQuery = z.object({
   before: z.uuid().optional(),
@@ -22,6 +28,12 @@ const HistoryQuery = z.object({
 });
 type HistoryQuery = z.infer<typeof HistoryQuery>;
 const ReadBody = z.object({ messageId: z.uuid() });
+const GifQuery = z.object({
+  q: z.string().max(100).default(''),
+  pos: z.string().max(64).optional(),
+});
+type GifQuery = z.infer<typeof GifQuery>;
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const slugPipe = new ZodValidationPipe(RoomSlug);
 
 /** Chat history and read markers; live messages go over the realtime socket. */
@@ -51,5 +63,43 @@ export class ChatController {
     @Body(new ZodValidationPipe(ReadBody)) body: z.infer<typeof ReadBody>,
   ) {
     return this.chat.markRead(slug, user.sub, body.messageId);
+  }
+
+  /**
+   * One image as `multipart/form-data` (field `file`). The API re-encodes it
+   * (docs/13), so whatever a browser later loads is a WebP the server made.
+   */
+  @Post('attachments')
+  @RateLimit({ scope: 'chat.upload', limit: 30, windowSeconds: 600, by: 'user' })
+  async upload(
+    @CurrentUser() user: AccessClaims,
+    @Param('slug', slugPipe) slug: string,
+    @Req() req: FastifyRequest,
+  ) {
+    if (!req.isMultipart()) fail('VALIDATION_FAILED', 'Send the image as multipart/form-data.');
+    const file = await req.file({ limits: { fileSize: IMAGE_MAX_BYTES, files: 1 } });
+    if (file === undefined) fail('VALIDATION_FAILED', 'No file was sent.');
+    if (!IMAGE_TYPES.has(file.mimetype))
+      fail('VALIDATION_FAILED', 'Only JPEG, PNG, WebP and GIF images can be shared.');
+    let body: Buffer;
+    try {
+      body = await file.toBuffer();
+    } catch (error) {
+      if ((error as { code?: unknown }).code === 'FST_REQ_FILE_TOO_LARGE')
+        fail('PAYLOAD_TOO_LARGE', 'Images can be up to 10 MB.');
+      throw error;
+    }
+    return this.chat.upload(slug, user.sub, body);
+  }
+
+  /** Trending GIFs for an empty query, search results otherwise (Tenor, rated). */
+  @Get('gifs')
+  @RateLimit({ scope: 'chat.gifs', limit: 60, windowSeconds: 60, by: 'user' })
+  gifs(
+    @CurrentUser() user: AccessClaims,
+    @Param('slug', slugPipe) slug: string,
+    @Query(new ZodValidationPipe(GifQuery)) query: GifQuery,
+  ) {
+    return this.chat.searchGifs(slug, user.sub, query.q, query.pos);
   }
 }

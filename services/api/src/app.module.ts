@@ -15,7 +15,8 @@ import type { KeyValueStore } from './kv.js';
 import { loggerOptions } from './logger.js';
 import type { Mailer } from './mailer.js';
 import type { RoomBus } from './realtime/room-bus.js';
-import { BUS, ENV, FETCH, KV, MAILER, MEDIA, READINESS_CHECKS } from './tokens.js';
+import { storageFromEnv, type Storage } from './storage/storage.js';
+import { BUS, ENV, FETCH, KV, MAILER, MEDIA, READINESS_CHECKS, STORAGE } from './tokens.js';
 import { liveKitAdmin } from './rooms/livekit-admin.js';
 import type { MediaAdmin } from './rooms/media-admin.js';
 
@@ -30,6 +31,8 @@ export interface AppModuleOptions {
   readinessChecks: readonly ReadinessCheck[];
   /** Live-call moderation; defaults to LiveKit's room service. */
   media?: MediaAdmin;
+  /** Chat attachment files; defaults to what the environment configures. */
+  storage?: Storage;
   /** Extra modules (feature modules, or test-only controllers). */
   imports?: DynamicModule['imports'];
 }
@@ -46,6 +49,7 @@ class CoreModule {
       { provide: BUS, useValue: options.bus },
       { provide: FETCH, useValue: options.fetch ?? globalThis.fetch },
       { provide: MEDIA, useValue: options.media ?? liveKitAdmin(options.env) },
+      { provide: STORAGE, useValue: options.storage ?? storageFromEnv(options.env) },
     ];
     return { module: CoreModule, providers, exports: providers.map((p) => p.provide) };
   }

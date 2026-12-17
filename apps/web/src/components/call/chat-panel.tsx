@@ -2,9 +2,30 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CHAT_EDIT_WINDOW_MS, CHAT_MAX_LENGTH, type ChatMessageWire } from '@watchalong/protocol';
-import { EyeOff, Pencil, Reply, SendHorizontal, SmilePlus, Trash2, X } from 'lucide-react';
+import {
+  BarChart3,
+  EyeOff,
+  ImagePlus,
+  Pencil,
+  Reply,
+  SendHorizontal,
+  SmilePlus,
+  Sticker,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from 'react';
+import { ApiError } from '../../lib/api';
 import { parseChat } from '../../lib/chat-format';
 import { useSession } from '../../lib/session';
 import {
@@ -22,12 +43,22 @@ import {
   useRoomState,
 } from '../../realtime/provider';
 import { ChatBody } from './chat-body';
+import {
+  GifPicker,
+  MessageMedia,
+  PollCreator,
+  type GifResult,
+  type UploadedImage,
+} from './chat-extras';
 
 const QUICK_REACTIONS = ['👍', '😂', '🔥', '❤️', '😮', '😢'];
 /** Send `chat.typing` at most this often while typing. */
 const TYPING_EVERY_MS = 3_000;
 /** Within this distance from the bottom the list follows new messages. */
 const STICK_PX = 80;
+const MAX_IMAGES = 4;
+const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif';
+const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
 interface HistoryPage {
   messages: ChatMessageWire[];
@@ -97,6 +128,10 @@ export function ChatPanel({
   const [editing, setEditing] = useState<ChatMessageWire | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [uploads, setUploads] = useState<UploadedImage[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [tool, setTool] = useState<'gif' | 'poll' | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const lastTypingRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -207,6 +242,9 @@ export function ChatPanel({
         text: p.text,
         spoiler: p.spoiler,
         ...(p.replyTo === null ? {} : { replyTo: p.replyTo }),
+        ...(p.gif === undefined ? {} : { gifId: p.gif.id }),
+        ...(p.attachments === undefined ? {} : { attachmentIds: p.attachments.map((a) => a.id) }),
+        ...(p.poll === undefined ? {} : { poll: p.poll }),
       }).catch((error: unknown) => {
         failPending(
           stores.chat,
@@ -218,14 +256,9 @@ export function ChatPanel({
     [send, stores, t],
   );
 
-  const submit = useCallback(() => {
-    const text = draft.trim();
-    if (text === '') return;
-    setNotice(null);
-    if (editing !== null) {
-      send('chat.edit', { messageId: editing.id, text }).catch(fail);
-      setEditing(null);
-    } else {
+  /** Sends a new message with whatever the composer holds plus `extra`. */
+  const post = useCallback(
+    (text: string, extra: Pick<PendingMessage, 'gif' | 'attachments' | 'poll'> = {}) => {
       stickRef.current = true;
       deliver({
         clientId: crypto.randomUUID(),
@@ -234,12 +267,80 @@ export function ChatPanel({
         replyTo: replyTo?.id ?? null,
         createdAt: Date.now(),
         status: 'sending',
+        ...extra,
       });
       setReplyTo(null);
       setSpoiler(false);
+    },
+    [deliver, spoiler, replyTo],
+  );
+
+  const submit = useCallback(() => {
+    const text = draft.trim();
+    if (uploading > 0) return;
+    if (editing !== null) {
+      if (text === '') return;
+      setNotice(null);
+      send('chat.edit', { messageId: editing.id, text }).catch(fail);
+      setEditing(null);
+    } else {
+      if (text === '' && uploads.length === 0) return;
+      setNotice(null);
+      post(
+        text,
+        uploads.length === 0
+          ? {}
+          : { attachments: uploads.map((u) => ({ id: u.id, thumbUrl: u.thumbUrl })) },
+      );
+      setUploads([]);
     }
     setDraft('');
-  }, [draft, editing, send, fail, deliver, spoiler, replyTo]);
+  }, [draft, editing, send, fail, post, uploads, uploading]);
+
+  const pickGif = useCallback(
+    (gif: GifResult) => {
+      setTool(null);
+      setNotice(null);
+      post('', { gif: { id: gif.id, preview: gif.preview } });
+    },
+    [post],
+  );
+
+  const createPoll = useCallback(
+    (poll: { question: string; options: string[] }) => {
+      setTool(null);
+      setNotice(null);
+      post('', { poll });
+    },
+    [post],
+  );
+
+  const onFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])].slice(0, MAX_IMAGES - uploads.length);
+    event.target.value = '';
+    setNotice(null);
+    for (const file of files) {
+      if (file.size > IMAGE_MAX_BYTES) {
+        setNotice(t('chat_imageTooLarge'));
+        continue;
+      }
+      const form = new FormData();
+      form.append('file', file);
+      setUploading((n) => n + 1);
+      request<UploadedImage>(`/v1/rooms/${slug}/attachments`, { method: 'POST', body: form })
+        .then(
+          (image) => {
+            setUploads((list) => (list.length >= MAX_IMAGES ? list : [...list, image]));
+          },
+          (error: unknown) => {
+            setNotice(error instanceof ApiError ? error.message : t('chat_uploadFailed'));
+          },
+        )
+        .finally(() => {
+          setUploading((n) => n - 1);
+        });
+    }
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -281,6 +382,9 @@ export function ChatPanel({
       },
       retry: (p) => {
         deliver(p);
+      },
+      vote: (m, option) => {
+        send('chat.vote', { messageId: m.id, option }).catch(fail);
       },
     }),
     [send, fail, deliver],
@@ -394,6 +498,98 @@ export function ChatPanel({
             </button>
           </div>
         ) : null}
+        {tool === 'gif' ? (
+          <GifPicker
+            slug={slug}
+            onPick={pickGif}
+            onClose={() => {
+              setTool(null);
+            }}
+          />
+        ) : tool === 'poll' ? (
+          <PollCreator
+            onCreate={createPoll}
+            onClose={() => {
+              setTool(null);
+            }}
+          />
+        ) : null}
+        {uploads.length > 0 || uploading > 0 ? (
+          <ul className="mb-2 flex gap-1.5" aria-label={t('chat_attachments')}>
+            {uploads.map((u) => (
+              <li key={u.id} className="relative">
+                <img
+                  src={u.thumbUrl}
+                  alt=""
+                  className="size-14 rounded-[8px] bg-white/[0.04] object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label={t('chat_removeImage')}
+                  onClick={() => {
+                    setUploads((list) => list.filter((x) => x.id !== u.id));
+                  }}
+                  className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-black/80 hover:bg-black"
+                >
+                  <X aria-hidden className="size-3" />
+                </button>
+              </li>
+            ))}
+            {Array.from({ length: uploading }, (_, i) => (
+              <li
+                key={`up-${String(i)}`}
+                aria-label={t('chat_uploading')}
+                className="size-14 animate-pulse rounded-[8px] bg-white/[0.08]"
+              />
+            ))}
+          </ul>
+        ) : null}
+        {editing === null ? (
+          <div className="mb-1.5 flex gap-1">
+            <input
+              ref={fileRef}
+              type="file"
+              accept={IMAGE_TYPES}
+              multiple
+              hidden
+              onChange={onFiles}
+            />
+            <button
+              type="button"
+              aria-label={t('chat_attachImage')}
+              title={t('chat_attachImage')}
+              disabled={uploads.length + uploading >= MAX_IMAGES}
+              onClick={() => fileRef.current?.click()}
+              className={`${toolButton} disabled:opacity-40`}
+            >
+              <ImagePlus aria-hidden className="size-4" />
+            </button>
+            <button
+              type="button"
+              aria-label={t('chat_gif')}
+              title={t('chat_gif')}
+              aria-pressed={tool === 'gif'}
+              onClick={() => {
+                setTool((v) => (v === 'gif' ? null : 'gif'));
+              }}
+              className={toolButton}
+            >
+              <Sticker aria-hidden className="size-4" />
+            </button>
+            <button
+              type="button"
+              aria-label={t('chat_poll')}
+              title={t('chat_poll')}
+              aria-pressed={tool === 'poll'}
+              onClick={() => {
+                setTool((v) => (v === 'poll' ? null : 'poll'));
+              }}
+              className={toolButton}
+            >
+              <BarChart3 aria-hidden className="size-4" />
+            </button>
+          </div>
+        ) : null}
         <div className="flex items-end gap-2">
           <textarea
             ref={inputRef}
@@ -425,7 +621,9 @@ export function ChatPanel({
           <button
             type="submit"
             aria-label={editing === null ? t('chat_send') : t('chat_save')}
-            disabled={draft.trim() === ''}
+            disabled={
+              uploading > 0 || (draft.trim() === '' && (editing !== null || uploads.length === 0))
+            }
             className="grid size-10 place-items-center rounded-[10px] bg-accent-solid text-white hover:bg-accent-solid-hover disabled:opacity-40"
           >
             <SendHorizontal aria-hidden className="size-4" />
@@ -447,10 +645,14 @@ interface MessageActions {
   edit: (m: ChatMessageWire) => void;
   remove: (m: ChatMessageWire) => void;
   retry: (p: PendingMessage) => void;
+  vote: (m: ChatMessageWire, option: number | null) => void;
 }
 
 const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+const toolButton =
+  'grid size-8 place-items-center rounded-[8px] text-fg-2 hover:bg-white/10 aria-pressed:bg-white/10 aria-pressed:text-fg-1 focus-visible:outline-2 focus-visible:outline-accent';
 
 const iconButton =
   'grid size-7 place-items-center rounded-[6px] text-fg-2 hover:bg-white/10 hover:text-fg-1 focus-visible:outline-2 focus-visible:outline-accent';
@@ -516,6 +718,15 @@ const MessageRow = memo(function MessageRow({
           <span className="ml-1 text-[11px] text-fg-3">({t('chat_edited')})</span>
         ) : null}
       </div>
+      {message.deleted ? null : (
+        <MessageMedia
+          message={message}
+          myId={myId}
+          onVote={(option) => {
+            actions.vote(message, option);
+          }}
+        />
+      )}
       {message.reactions.length > 0 ? (
         <div className="mt-1 flex flex-wrap gap-1">
           {message.reactions.map((r) => {
@@ -630,6 +841,24 @@ function PendingRow({
           myUsername={myUsername}
         />
       </div>
+      {pending.gif !== undefined || pending.attachments !== undefined ? (
+        <div className="mt-1 flex gap-1 opacity-70">
+          {pending.gif === undefined ? null : (
+            <img src={pending.gif.preview} alt={t('chat_gif')} className="h-20 rounded-[8px]" />
+          )}
+          {pending.attachments?.map((a) => (
+            <img
+              key={a.id}
+              src={a.thumbUrl}
+              alt=""
+              className="size-20 rounded-[8px] object-cover"
+            />
+          ))}
+        </div>
+      ) : null}
+      {pending.poll === undefined ? null : (
+        <p className="mt-1 text-[13px] text-fg-2">📊 {pending.poll.question}</p>
+      )}
       {pending.status === 'sending' ? (
         <p className="text-[11px] text-fg-3">{t('chat_sending')}</p>
       ) : (

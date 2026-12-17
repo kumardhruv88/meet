@@ -5,7 +5,12 @@ export type { ErrorCode } from './problem.js';
 export {
   CHAT_EDIT_WINDOW_MS,
   CHAT_MAX_LENGTH,
+  ChatAttachment,
+  ChatGif,
   ChatMessage,
+  ChatPoll,
+  LinkPreview,
+  POLL_MAX_OPTIONS,
   ChatReactions,
   Envelope,
   PlaybackState,

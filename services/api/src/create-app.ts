@@ -2,16 +2,21 @@ import 'reflect-metadata';
 import fastifyCookie from '@fastify/cookie';
 import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
+import fastifyMultipart from '@fastify/multipart';
 import fastifyWebsocket from '@fastify/websocket';
 import { MAX_MESSAGE_LENGTH } from '@watchalong/protocol';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import { AppModule, type AppModuleOptions } from './app.module.js';
+import { IMAGE_MAX_BYTES } from './chat/images.js';
 import { REQUEST_ID_HEADER, generateRequestId } from './common/request-id.js';
 import { RealtimeGateway } from './realtime/gateway.js';
+import { serveFiles } from './storage/files-route.js';
+import type { Storage } from './storage/storage.js';
+import { STORAGE } from './tokens.js';
 
-/** Request bodies above this are rejected with 413 (uploads use presigned URLs). */
+/** Request bodies above this are rejected with 413 (image uploads have their own, larger limit). */
 export const BODY_LIMIT_BYTES = 1024 * 1024;
 
 /**
@@ -45,12 +50,15 @@ export async function createApp(options: AppModuleOptions): Promise<NestFastifyA
   await app.register(fastifyCors, {
     origin: [options.env.APP_URL],
     credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['authorization', 'content-type', 'idempotency-key', 'x-request-id'],
     exposedHeaders: ['x-request-id', 'retry-after', 'idempotent-replayed'],
     maxAge: 600,
   });
   await app.register(fastifyCookie);
+  await app.register(fastifyMultipart, {
+    limits: { fileSize: IMAGE_MAX_BYTES, files: 1, fields: 0, parts: 1 },
+  });
   // UTF-8 can take up to 4 bytes per character of the 64 Ki-character message limit.
   await app.register(fastifyWebsocket, { options: { maxPayload: MAX_MESSAGE_LENGTH * 4 } });
   app.enableShutdownHooks();
@@ -61,6 +69,7 @@ export async function createApp(options: AppModuleOptions): Promise<NestFastifyA
   });
 
   app.get(RealtimeGateway).attach(fastify);
+  serveFiles(fastify, app.get<Storage>(STORAGE));
 
   await app.init();
   await fastify.ready();
