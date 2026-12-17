@@ -19,6 +19,10 @@ export type { IdentityInput, RandomBytes } from './repositories/users.js';
 export { ReportsRepository } from './repositories/reports.js';
 export { TitlesRepository } from './repositories/titles.js';
 export { WatchlistsRepository } from './repositories/watchlists.js';
+export { TasteRepository } from './repositories/taste.js';
+export type { FeedbackSignal, StoredEmbedding, TasteSignal } from './repositories/taste.js';
+export { PartiesRepository, REMINDER_LEAD_MS } from './repositories/parties.js';
+export type { NewParty, PartyRecord, ReminderKind, RsvpStatus } from './repositories/parties.js';
 export type {
   ItemProgress,
   ItemRecord,

@@ -92,6 +92,9 @@ model User {
   watchlists       Watchlist[]
   watchlistItems   WatchlistItem[]
   itemVotes        WatchlistVote[]
+  titleFeedback    TitleFeedback[]
+  hostedParties    WatchParty[]
+  partyRsvps       PartyRsvp[]
 
   @@index([isGuest, createdAt])
   @@map("users")
@@ -158,6 +161,7 @@ model Room {
   attachments  Attachment[]
   reports      MessageReport[]
   watchlist    Watchlist?
+  parties      WatchParty[]
 
   @@index([ownerId, lastActiveAt(sort: Desc)])
   @@map("rooms")
@@ -410,6 +414,8 @@ model Title {
 
   ratings        TitleRating?
   watchlistItems WatchlistItem[]
+  feedback       TitleFeedback[]
+  parties        WatchParty[]
 
   @@unique([source, externalId])
   @@index([popularity(sort: Desc)])
@@ -500,4 +506,73 @@ model WatchlistVote {
 
   @@id([itemId, userId])
   @@map("watchlist_votes")
+}
+
+/// Explicit and light implicit signals for recommendations (docs/19 §3.1).
+model TitleFeedback {
+  userId    String   @map("user_id") @db.Uuid
+  titleId   String   @map("title_id") @db.Uuid
+  /// `up`, `down`, `not_interested`, `trailer_view`, `click` (CHECK in SQL).
+  signal    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title Title @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, titleId, signal])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("title_feedback")
+}
+
+/// Text embedding of a title (overview, genres, people), keyed like `titles.external_id`
+/// so TMDB candidates can be embedded before they are stored as titles.
+model TitleEmbedding {
+  externalId String   @id @map("external_id")
+  /// Which embedder made it; vectors from different models are never compared.
+  model      String
+  vector     Float[]  @db.Real
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("title_embeddings")
+}
+
+/// A scheduled watch party in a room (docs/07 Schedule).
+model WatchParty {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  roomId         String    @map("room_id") @db.Uuid
+  hostId         String    @map("host_id") @db.Uuid
+  titleId        String?   @map("title_id") @db.Uuid
+  name           String
+  note           String    @default("")
+  startsAt       DateTime  @map("starts_at") @db.Timestamptz(3)
+  durationMin    Int       @default(120) @map("duration_min") @db.SmallInt
+  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  /// When the T-24h and T-15m reminders went out (null = not yet).
+  remindedDayAt  DateTime? @map("reminded_day_at") @db.Timestamptz(3)
+  remindedSoonAt DateTime? @map("reminded_soon_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room  Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  host  User        @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  title Title?      @relation(fields: [titleId], references: [id], onDelete: SetNull)
+  rsvps PartyRsvp[]
+
+  @@index([startsAt])
+  @@index([roomId, startsAt])
+  @@map("watch_parties")
+}
+
+model PartyRsvp {
+  partyId   String   @map("party_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// `going`, `maybe` or `no` (CHECK in SQL).
+  status    String
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  party WatchParty @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([partyId, userId])
+  @@index([userId])
+  @@map("party_rsvps")
 }
