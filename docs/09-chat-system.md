@@ -1,0 +1,68 @@
+# 09 — Chat System
+
+Goal: chat that feels **instant, never loses a message, and is built for watching**: spoilers, timestamps, on-video reactions.
+
+## 1. Delivery pipeline
+
+```mermaid
+sequenceDiagram
+  participant A as Sender
+  participant GW as WS Gateway
+  participant RA as Room Actor
+  participant Q as Persist queue
+  participant PG as Postgres
+  participant B as Others
+  A->>A: optimistic render (status: sending, clientId)
+  A->>GW: chat.send {clientId, text}
+  GW->>RA: validate (zod, length, rate-limit, slow mode, muted?, filter)
+  RA->>Q: enqueue persist
+  RA-->>B: chat.message (seq N)
+  RA-->>A: ack {clientId → messageId, seq N}
+  Q->>PG: INSERT … ON CONFLICT (room_id, client_id) DO NOTHING
+```
+
+- **Fan-out first, persist right after.** The message reaches viewers in under 100 ms. Persistence is a durable queue (Redis Stream consumer group) with retries. If the write fails permanently, the message is marked `failed` and the sender can retry.
+- **Exactly-once display:** clients dedupe on `messageId` and `clientId`. Server inserts are idempotent on `(room_id, client_id)`.
+- **Ordering:** the room-level `seq` defines display order. Clients buffer out-of-order events for 300 ms, then request a gap fill.
+- **Reconnect:** `resume {lastSeq}` replays missed events. Longer gaps load from REST history (`/messages?cursor=`).
+- **Offline queue:** messages typed while disconnected are kept in IndexedDB and flushed on reconnect, keeping their order.
+
+## 2. Features & implementation
+
+| Feature | Implementation |
+|---|---|
+| Rich text | Minimal markdown (bold, italic, code, links) parsed client-side with a safe renderer; **no raw HTML** |
+| Mentions | `@username` resolved against room members; `@everyone` limited to hosts/co-hosts |
+| Spoilers | `||text||` syntax or a toggle. Blurred (CSS `filter: blur`) until tapped; screen readers announce "spoiler, activate to reveal" |
+| Timestamp links | Messages carry `mediaTs` + `mediaId`. Text like `1:02:13` is auto-linked. Clicking it seeks (if you have control) or shows "jump to" for yourself in Sync Mode |
+| Reactions on messages | Toggle emoji; aggregated counts updated with `chat.reactions` events |
+| On-video reaction bursts | `reaction.burst` is not persisted as a message. Stored as `(mediaId, mediaTs, emoji)` to render a "reaction heatmap" on the seek bar |
+| Replies & threads | `replyTo` shows a quote. Threads open in the side panel; thread replies don't flood the main chat |
+| GIFs & stickers | Tenor API (free tier) via backend proxy (hides API key, caches, applies content rating) |
+| Attachments | Presigned upload to object storage, ≤ 25 MB, images get thumbnails; async moderation scan before others see full size |
+| Polls | Message kind `poll`, voting via WS, live results |
+| Edit / delete | Edit window 15 min, "edited" label; delete → tombstone for everyone |
+| Typing | Throttled 3 s, aggregated ("Priya and 2 others are typing") |
+| Read state | Per-user `lastReadSeq` per room (not per message), so it scales |
+| Search | Postgres full-text (`tsvector`) at launch; Meilisearch when needed |
+| Chat overlay | In focus mode, the last 5 messages float over video with transparency, then fade out |
+| Link previews | Server-side unfurl (OpenGraph) with SSRF protection: allowlist schemes, block private IPs, 2 s timeout |
+
+## 3. Moderation
+- **Profanity filter**: per-room toggle; open-source wordlists (en, hi, Hinglish) with leetspeak normalization; mask rather than block.
+- **Slow mode**: 5/10/30/60 s per user.
+- **Mute** (time-boxed), **kick**, **ban**, **delete any message** for hosts and co-hosts.
+- **Block** (user-level): hides a blocked user's messages and cam across all rooms.
+- **Report** → moderation queue; automatic temporary mute after N reports from distinct users in public rooms.
+- **Link safety**: Google Safe Browsing API (free) check before unfurling; suspicious links are shown as plain text.
+- **Flood protection**: token bucket (10 msgs / 10 s), duplicate-message suppression, maximum mentions per message.
+
+## 4. Security
+- All rendering is escape-by-default (React), with the markdown renderer allowlisting node types. No `dangerouslySetInnerHTML`.
+- Attachments are served from a separate cookieless domain with `Content-Disposition` and `X-Content-Type-Options: nosniff`.
+- Message bodies are not end-to-end encrypted in v1 (needed for moderation and search). They are encrypted in transit (TLS) and at rest (disk encryption). Optional E2EE DMs are a P2 item using MLS.
+
+## 5. Performance
+- Virtualized list; only about 40 DOM rows mounted.
+- Batched rendering: incoming messages are coalesced per animation frame.
+- Room with 50 users chatting at peak (~20 msg/s) costs under 2 ms of main-thread time per frame (perf test in CI).
