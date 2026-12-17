@@ -8,23 +8,23 @@ This is the **execution order** we will follow. Every step is small, ends with *
 
 ## 0. Final free tech stack
 
-| Area               | Tools                                                                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Language           | TypeScript 5 (strict) everywhere; Rust (desktop native capture); Go only if needed for the cloud-browser publisher                                       |
-| Monorepo           | pnpm workspaces + Turborepo                                                                                                                              |
-| Frontend           | Next.js 15, React 19, Tailwind v4, Radix UI, Lucide icons, Motion, Zustand, TanStack Query/Virtual, React Hook Form, next-intl, Inter + Geist Mono fonts |
-| Media              | LiveKit server (OSS) + livekit-client, coturn, hls.js                                                                                                    |
-| Backend            | NestJS 11 (Fastify), Prisma, zod, Pino, BullMQ, `ws`/uWebSockets.js, jose (JWT)                                                                          |
-| Data               | PostgreSQL 16 + pgvector, Redis 7, MinIO (local) / Cloudflare R2 (prod)                                                                                  |
-| External free APIs | TMDB, OMDb (free key), IMDb non-commercial datasets, YouTube IFrame API, Tenor, Google Safe Browsing                                                     |
-| Extension          | MV3, Vite + CRXJS, Preact                                                                                                                                |
-| Desktop            | Tauri 2, LiveKit Rust SDK, FFmpeg                                                                                                                        |
-| Testing            | Vitest, Testing Library, fast-check, Testcontainers, Supertest, MSW, Playwright, axe-core, Lighthouse CI, k6, Toxiproxy/netem                            |
-| Quality/Security   | ESLint, Prettier, Husky + lint-staged, commitlint, Changesets, gitleaks, CodeQL, Dependabot, Trivy, OWASP ZAP                                            |
-| CI/CD              | GitHub Actions, GHCR                                                                                                                                     |
-| Hosting            | Vercel Hobby / Cloudflare Pages (web), Oracle Cloud Always Free VM (api, LiveKit, Postgres, Redis, coturn) with Docker Compose + Caddy, Cloudflare free  |
-| Observability      | Sentry free, Grafana Cloud free (or self-hosted Prometheus/Grafana/Loki), UptimeRobot, PostHog free                                                      |
-| Docs/UI dev        | Storybook (component workshop + visual tests)                                                                                                            |
+| Area               | Tools                                                                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language           | TypeScript 5 (strict) everywhere; Rust (desktop native capture); Go only if needed for the cloud-browser publisher                                                     |
+| Monorepo           | pnpm workspaces + Turborepo                                                                                                                                            |
+| Frontend           | Next.js 15, React 19, Tailwind v4, Radix UI, Lucide icons, Motion, Zustand, TanStack Query/Virtual, React Hook Form, next-intl, Inter + Geist Mono fonts               |
+| Media              | LiveKit server (OSS) + livekit-client, coturn, hls.js                                                                                                                  |
+| Backend            | NestJS 11 (Fastify), Prisma, zod, Pino, BullMQ, `ws`/uWebSockets.js, jose (JWT)                                                                                        |
+| Data               | PostgreSQL 16 + pgvector, Redis 7, local filesystem driver (dev) / Cloudflare R2 (prod)                                                                                |
+| External free APIs | TMDB, OMDb (free key), IMDb non-commercial datasets, YouTube IFrame API, Tenor, Google Safe Browsing                                                                   |
+| Extension          | MV3, Vite + CRXJS, Preact                                                                                                                                              |
+| Desktop            | Tauri 2, LiveKit Rust SDK, FFmpeg                                                                                                                                      |
+| Testing            | Vitest, Testing Library, fast-check, PGlite (local DB tests), GitHub service containers (CI), Supertest, MSW, Playwright, axe-core, Lighthouse CI, k6, Toxiproxy/netem |
+| Quality/Security   | ESLint, Prettier, Husky + lint-staged, commitlint, Changesets, gitleaks, CodeQL, Dependabot, Trivy, OWASP ZAP                                                          |
+| CI/CD              | GitHub Actions, GHCR                                                                                                                                                   |
+| Hosting            | Vercel Hobby / Cloudflare Pages (web), Oracle Cloud Always Free VM (api, LiveKit, Postgres, Redis, coturn) with Docker Compose + Caddy, Cloudflare free                |
+| Observability      | Sentry free, Grafana Cloud free (or self-hosted Prometheus/Grafana/Loki), UptimeRobot, PostHog free                                                                    |
+| Docs/UI dev        | Storybook (component workshop + visual tests)                                                                                                                          |
 
 ---
 
@@ -34,7 +34,7 @@ This is the **execution order** we will follow. Every step is small, ends with *
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | **0.1** Monorepo scaffold         | pnpm + Turborepo; `apps/web`, `services/api`, `packages/{protocol,ui,sync-engine,games,config}`; shared `tsconfig` (strict), ESLint flat config, Prettier, EditorConfig, Husky + lint-staged + commitlint, `.nvmrc` (Node 22), MIT license kept, README | `pnpm lint && pnpm typecheck && pnpm test` passes with a sample test per package                                               |
 | **0.2** CI pipeline               | GitHub Actions: install (cached) → lint → typecheck → unit tests + coverage; Dependabot; CodeQL; gitleaks                                                                                                                                               | CI green on PR; a deliberate lint error fails CI                                                                               |
-| **0.3** Local infrastructure      | `docker-compose.yml`: Postgres(+pgvector), Redis, LiveKit dev, MinIO, Mailpit; `.env.example`; zod-validated config package                                                                                                                             | `pnpm infra:up` + health script reports all services healthy                                                                   |
+| **0.3** Local infrastructure      | No Docker: setup scripts + docs for native `livekit-server.exe` and Mailpit, Neon (Postgres+pgvector) and Upstash (Redis) free tiers, filesystem storage driver; `.env.example`; zod-validated config package                                           | `pnpm doctor` health script reports every configured service reachable                                                         |
 | **0.4** Protocol package          | zod schemas for envelope, errors (Problem Details), core IDs, first events; exported types                                                                                                                                                              | Unit tests: valid/invalid payloads per schema                                                                                  |
 | **0.5** Design tokens + UI kit v1 | `packages/ui`: tokens.css (doc 16), Tailwind preset, fonts; Button, IconButton, Badge, Chip, Toggle, Slider, Input, Select, Panel, ListRow, Avatar, Tooltip, Toast, Dialog, Skeleton; Storybook                                                         | Component tests (Testing Library), axe on every story, Storybook visual snapshots; contrast test asserting token pairs ≥ 4.5:1 |
 
@@ -43,7 +43,7 @@ This is the **execution order** we will follow. Every step is small, ends with *
 | Step                     | Deliverable                                                                                                                                                                                             | Tests / proof                                                                                                               |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | **1.1** API skeleton     | NestJS + Fastify, `/health` `/ready`, Pino, Problem Details error filter, zod validation pipe, request IDs, OpenTelemetry hooks, graceful shutdown, Dockerfile                                          | Unit + e2e (Supertest): health, validation error shape, 404 shape                                                           |
-| **1.2** Database v1      | Prisma schema: users, auth_identities, sessions, rooms, room_members, audit_log; migrations; seed script; Testcontainers harness                                                                        | Migration up/down test; repository integration tests on real Postgres                                                       |
+| **1.2** Database v1      | Prisma schema: users, auth_identities, sessions, rooms, room_members, audit_log; migrations; seed script; PGlite test harness (local) + Postgres service container (CI)                                 | Migration up/down test; repository integration tests on real Postgres                                                       |
 | **1.3** Auth             | Magic link (Mailpit in dev, Resend in prod), Google + GitHub OAuth, guest tokens, ES256 access JWT, rotating refresh with reuse detection, logout, auth guard                                           | Integration: full magic-link flow (reads Mailpit API), refresh rotation, reuse → family revoked, expired tokens, rate limit |
 | **1.4** Users & friends  | `/me`, profiles, username rules, friends requests/accept/decline, blocks                                                                                                                                | Integration tests for each endpoint incl. authz and edge cases (self-friend, duplicates)                                    |
 | **1.5** Rooms            | Create/list/get/update/delete; slug generator; access modes; lobby admit/deny; roles; kick/ban; `can()` permission matrix; LiveKit token minting with role grants; LiveKit webhook (signature verified) | Exhaustive `can()` table test; integration tests; webhook signature test                                                    |
@@ -64,12 +64,12 @@ This is the **execution order** we will follow. Every step is small, ends with *
 
 ## Phase 3 — Chat
 
-| Step                 | Deliverable                                                                                                               | Tests / proof                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| **3.1** Chat backend | messages (partitioned), reactions, edit/delete, idempotent persist queue, history API, typing, read state                 | Integration: no loss/no duplicates under reconnect; ordering; edit window |
-| **3.2** Chat UI      | Virtualized list, optimistic send, retry, markdown-lite renderer (safe), mentions, spoilers, reactions, typing, unread    | Component tests (XSS payloads render inert), E2E chat journey             |
-| **3.3** Rich chat    | GIF proxy (Tenor), attachments (presigned MinIO/R2, image re-encode), polls, link unfurl with SSRF guard, timestamp links | Integration: SSRF guard blocks private IPs; upload size/type limits       |
-| **3.4** Moderation   | Slow mode, mute, profanity filter, report, block                                                                          | Unit + integration                                                        |
+| Step                 | Deliverable                                                                                                                                                    | Tests / proof                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **3.1** Chat backend | messages (partitioned), reactions, edit/delete, idempotent persist queue, history API, typing, read state                                                      | Integration: no loss/no duplicates under reconnect; ordering; edit window |
+| **3.2** Chat UI      | Virtualized list, optimistic send, retry, markdown-lite renderer (safe), mentions, spoilers, reactions, typing, unread                                         | Component tests (XSS payloads render inert), E2E chat journey             |
+| **3.3** Rich chat    | GIF proxy (Tenor), attachments (storage driver: filesystem in dev, presigned R2 in prod, image re-encode), polls, link unfurl with SSRF guard, timestamp links | Integration: SSRF guard blocks private IPs; upload size/type limits       |
+| **3.4** Moderation   | Slow mode, mute, profanity filter, report, block                                                                                                               | Unit + integration                                                        |
 
 ## Phase 4 — Watch together
 

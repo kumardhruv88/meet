@@ -62,10 +62,10 @@ Each room runs on a **WebRTC SFU** (LiveKit). The SFU carries people's camera an
 | Desktop app       | Tauri 2 (Rust): app/system-audio capture, game streaming studio                                                 |
 | Mobile (later)    | React Native + LiveKit RN SDK                                                                                   |
 | API               | Node.js 22 + NestJS 11 (Fastify), REST + WebSocket gateway, BullMQ workers                                      |
-| Data              | PostgreSQL 16 + pgvector, Redis 7, MinIO (local) / Cloudflare R2 (prod)                                         |
+| Data              | PostgreSQL 16 + pgvector, Redis 7, filesystem (dev) / Cloudflare R2 (prod)                                      |
 | Catalog & ratings | TMDB API, OMDb (Rotten Tomatoes/Metacritic), IMDb non-commercial datasets                                       |
 | Recommender       | transformers.js MiniLM embeddings + pgvector; ALS later                                                         |
-| Testing           | Vitest, fast-check, Testcontainers, Playwright, axe, Lighthouse CI, k6                                          |
+| Testing           | Vitest, fast-check, PGlite, Playwright, axe, Lighthouse CI, k6                                                  |
 | CI/CD             | GitHub Actions, GHCR, CodeQL, gitleaks, Dependabot                                                              |
 | Hosting           | Vercel Hobby / Cloudflare Pages (web), Oracle Cloud Always Free VM + Docker Compose + Caddy (API, LiveKit, DBs) |
 | Observability     | OpenTelemetry, Grafana Cloud free / self-hosted Prometheus + Loki, Sentry free, WebRTC `getStats()` telemetry   |

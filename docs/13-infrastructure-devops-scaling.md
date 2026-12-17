@@ -4,25 +4,27 @@
 
 ## 1. Environments
 
-| Env         | Where                                  | Purpose                                              |
-| ----------- | -------------------------------------- | ---------------------------------------------------- |
-| **local**   | Docker Compose on the dev machine      | Full stack offline                                   |
-| **CI**      | GitHub Actions (free for public repos) | Lint, type-check, unit/integration/e2e tests, builds |
-| **staging** | Same as prod, separate subdomain       | Pre-release verification, E2E smoke                  |
-| **prod**    | Free-tier hosts (below)                | Users                                                |
+| Env         | Where                                                                | Purpose                                              |
+| ----------- | -------------------------------------------------------------------- | ---------------------------------------------------- |
+| **local**   | Developer laptop, **no Docker** (native binaries + free cloud tiers) | Day-to-day development                               |
+| **CI**      | GitHub Actions (free for public repos)                               | Lint, type-check, unit/integration/e2e tests, builds |
+| **staging** | Same as prod, separate subdomain                                     | Pre-release verification, E2E smoke                  |
+| **prod**    | Free-tier hosts (below)                                              | Users                                                |
 
-## 2. Local stack (docker-compose.yml)
+## 2. Local stack (lightweight, no Docker)
 
-| Service                  | Image                          | Port                                   |
-| ------------------------ | ------------------------------ | -------------------------------------- |
-| Postgres 16              | `postgres:16-alpine`           | 5432                                   |
-| Redis 7                  | `redis:7-alpine`               | 6379                                   |
-| LiveKit dev server       | `livekit/livekit-server --dev` | 7880 (ws), 7881 (tcp), 50000–50100/udp |
-| MinIO (S3)               | `minio/minio`                  | 9000/9001                              |
-| Mailpit (fake SMTP + UI) | `axllent/mailpit`              | 1025/8025                              |
-| Meilisearch (later)      | `getmeili/meilisearch`         | 7700                                   |
+Docker Desktop is too heavy for the development laptop, so local development uses native single-binary tools and free cloud tiers. Containers are used **only on GitHub Actions runners and the production server**.
 
-`pnpm dev` runs web + api + worker with hot reload against these containers.
+| Need           | Local option (default)                                                 | Notes                                                                   |
+| -------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Postgres 16    | **Neon free tier** dev branch (pgvector included)                      | Or native Windows installer; tests use in-process **PGlite** (WASM)     |
+| Redis 7        | **Upstash free tier**                                                  | Or Memurai Developer (native Windows); unit tests use an in-memory fake |
+| LiveKit        | Native `livekit-server.exe --dev` (single binary from GitHub releases) | Or LiveKit Cloud free tier                                              |
+| Object storage | Local filesystem storage driver                                        | Same interface as the R2/S3 driver used in prod                         |
+| Email          | Native **Mailpit** binary (fake SMTP + web UI on :8025)                | Single exe, ~20 MB RAM                                                  |
+| Search (later) | Postgres full-text first; Meilisearch native binary when needed        |                                                                         |
+
+`pnpm dev` runs web + api + worker with hot reload against these services. Connection strings live in `.env` (template in `.env.example`).
 
 ## 3. Free production hosting plan
 
@@ -70,8 +72,8 @@ on: pull_request, push(main)
 jobs:
   quality:      pnpm install --frozen-lockfile → lint (eslint) → typecheck (tsc -b) → format check (prettier)
   unit:         vitest --coverage (packages + services + web), coverage gate
-  integration:  services: postgres, redis, livekit-dev → api integration tests (Testcontainers / service containers)
-  e2e:          docker compose up → Playwright (Chromium, Firefox, WebKit) with fake media devices
+  integration:  GitHub service containers (postgres, redis, livekit-dev) → api integration tests
+  e2e:          services started on the runner → Playwright (Chromium, Firefox, WebKit) with fake media devices
   security:     gitleaks, pnpm audit, CodeQL, Trivy (images)
   build:        web (next build), api (docker build), extension (zip), desktop (tauri, on tags)
   deploy:       main → staging (auto); tag v* → prod (manual approval)

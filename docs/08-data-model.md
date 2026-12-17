@@ -1,6 +1,6 @@
 # 08 — Data Model
 
-Primary store: **PostgreSQL 16** (via Prisma). Ephemeral and real-time state: **Redis 7**. Files: **S3-compatible** (MinIO locally, Cloudflare R2 free tier in prod).
+Primary store: **PostgreSQL 16** (via Prisma). Ephemeral and real-time state: **Redis 7**. Files: **S3-compatible** (local filesystem driver in dev, Cloudflare R2 free tier in prod).
 
 ## 1. Entity-relationship overview
 
