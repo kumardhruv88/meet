@@ -173,7 +173,7 @@ describe('OAuth (GitHub, faked provider)', () => {
     const cb = await fastify.inject({
       url: `/v1/auth/oauth/github/callback?code=c&state=${state}`,
     });
-    expect(cb.headers.location).toBe('http://localhost:3000/rooms');
+    expect(cb.headers.location).toBe('http://localhost:7645/rooms');
     expect(cookieOf(cb)).toBeDefined();
     await expect(
       testDb.db.user.findFirst({ where: { email: 'octo@github.com' } }),

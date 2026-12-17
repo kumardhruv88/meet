@@ -22,7 +22,7 @@ describe('loadEnv', () => {
     const env = loadEnv(minimal);
     expect(env).toMatchObject({
       NODE_ENV: 'development',
-      APP_URL: 'http://localhost:3000',
+      APP_URL: 'http://localhost:7645',
       API_PORT: 4000,
       REDIS_KEY_PREFIX: 'watchalong:',
       LIVEKIT_URL: 'ws://localhost:7880',
@@ -50,7 +50,7 @@ describe('loadEnv', () => {
 
   it('treats empty and whitespace-only values as unset', () => {
     const env = loadEnv({ ...minimal, APP_URL: '', TMDB_API_KEY: '   ', REDIS_KEY_PREFIX: '' });
-    expect(env.APP_URL).toBe('http://localhost:3000');
+    expect(env.APP_URL).toBe('http://localhost:7645');
     expect(env.TMDB_API_KEY).toBeUndefined();
     expect(env.REDIS_KEY_PREFIX).toBe('watchalong:');
   });

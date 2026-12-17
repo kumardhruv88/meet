@@ -141,9 +141,9 @@ pnpm --filter @watchalong/api start   # http://localhost:4000 (reads ../../.env)
 ### Run the app locally
 
 ```bash
-pnpm dev   # API on http://localhost:4000 + web on http://localhost:3000
+pnpm dev   # API on http://localhost:4000 + web on http://localhost:7645
 ```
 
-Open http://localhost:3000. Sign in with **Continue as guest**, or with an email link: with `MAIL_DRIVER=log` (the development default) the link is printed in the terminal instead of being emailed. Google/GitHub buttons need `GOOGLE_CLIENT_*` / `GITHUB_CLIENT_*` in `.env`. Set `NEXT_PUBLIC_API_URL` if the API is not on port 4000.
+Open http://localhost:7645. Sign in with **Continue as guest**, or with an email link: with `MAIL_DRIVER=log` (the development default) the link is printed in the terminal instead of being emailed. Google/GitHub buttons need `GOOGLE_CLIENT_*` / `GITHUB_CLIENT_*` in `.env`. Set `NEXT_PUBLIC_API_URL` if the API is not on port 4000.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org) (enforced by commitlint); staged files are linted and formatted on commit.

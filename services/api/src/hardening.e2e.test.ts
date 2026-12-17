@@ -33,8 +33,8 @@ describe('hardening', () => {
         url: '/v1/rooms',
         headers: { origin, 'access-control-request-method': 'POST' },
       });
-    const ok = await preflight('http://localhost:3000');
-    expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:3000');
+    const ok = await preflight('http://localhost:7645');
+    expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:7645');
     expect(ok.headers['access-control-allow-credentials']).toBe('true');
     expect(
       (await preflight('https://evil.example')).headers['access-control-allow-origin'],

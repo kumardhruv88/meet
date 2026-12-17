@@ -26,7 +26,7 @@ const port = z.coerce.number().int().min(1).max(65_535);
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    APP_URL: urlWithProtocols(['http:', 'https:'], 'HTTP').default('http://localhost:3000'),
+    APP_URL: urlWithProtocols(['http:', 'https:'], 'HTTP').default('http://localhost:7645'),
     API_PORT: port.default(4000),
     /** Public base URL of the API (OAuth callbacks are built from it). */
     API_URL: urlWithProtocols(['http:', 'https:'], 'HTTP').default('http://localhost:4000'),
