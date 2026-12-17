@@ -16,6 +16,8 @@ export { SessionsRepository } from './repositories/sessions.js';
 export type { NewSession, RotateResult } from './repositories/sessions.js';
 export { GUEST_TTL_MS, UsersRepository } from './repositories/users.js';
 export type { IdentityInput, RandomBytes } from './repositories/users.js';
+export { ReportsRepository } from './repositories/reports.js';
+export type { OpenReport, ReportReason } from './repositories/reports.js';
 export { USERNAME_PATTERN, normalizeEmail, usernameBase, withSuffix } from './usernames.js';
 export { Prisma } from './generated/client.js';
 export type {
@@ -28,6 +30,7 @@ export type {
   Message,
   MessageKind,
   MessageReaction,
+  MessageReport,
   Poll,
   PollVote,
   RoomJoinRequest,

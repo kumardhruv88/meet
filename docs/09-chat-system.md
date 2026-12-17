@@ -59,6 +59,15 @@ sequenceDiagram
 - **Link safety**: Google Safe Browsing API (free) check before unfurling; suspicious links are shown as plain text.
 - **Flood protection**: token bucket (10 msgs / 10 s), duplicate-message suppression, maximum mentions per message.
 
+As built (step 3.4):
+
+- Room settings `slowModeSeconds` (hosts and co-hosts exempt) and `profanityFilter` are enforced by the server; changes are announced with `chat.settings`.
+- The profanity filter masks whole words (first letter kept) after normalizing case, leetspeak and stretched letters, so "class" or "Scunthorpe" are never touched. It covers English, Hinglish and Devanagari Hindi.
+- Chat mute: `PUT /v1/rooms/{slug}/members/{userId}/chat-mute {minutes | null}` (outranking moderators only), audited, announced with `chat.muted`.
+- Reports: `POST …/messages/{id}/report {reason}` (one per person per message), a queue at `GET …/reports` and `DELETE …/reports/{messageId}` for hosts. Reports from 3 different people within an hour mute the author for 10 minutes (never hosts or co-hosts).
+- Block uses the existing user-level block; blocked people's messages are hidden in chat.
+- The same text again within 30 s is refused, and so are messages with more than 10 mentions. A client message id that belongs to someone else is refused rather than treated as a retry.
+
 ## 4. Security
 
 - All rendering is escape-by-default (React), with the markdown renderer allowlisting node types. No `dangerouslySetInnerHTML`.

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -12,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
-import { RoomSlug } from '@watchalong/protocol';
+import { REPORT_REASONS, RoomSlug } from '@watchalong/protocol';
 import { z } from 'zod';
 import type { AccessClaims } from '../auth/access-tokens.js';
 import { AuthGuard, CurrentUser } from '../auth/guards.js';
@@ -34,6 +35,16 @@ const GifQuery = z.object({
 });
 type GifQuery = z.infer<typeof GifQuery>;
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const ReportBody = z.object({ reason: z.enum(REPORT_REASONS) });
+const MuteBody = z.object({
+  minutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60)
+    .nullable(),
+});
+const idPipe = new ZodValidationPipe(z.uuid());
 const slugPipe = new ZodValidationPipe(RoomSlug);
 
 /** Chat history and read markers; live messages go over the realtime socket. */
@@ -101,5 +112,45 @@ export class ChatController {
     @Query(new ZodValidationPipe(GifQuery)) query: GifQuery,
   ) {
     return this.chat.searchGifs(slug, user.sub, query.q, query.pos);
+  }
+
+  @Post('messages/:messageId/report')
+  @HttpCode(204)
+  @RateLimit({ scope: 'chat.report', limit: 20, windowSeconds: 3600, by: 'user' })
+  report(
+    @CurrentUser() user: AccessClaims,
+    @Param('slug', slugPipe) slug: string,
+    @Param('messageId', idPipe) messageId: string,
+    @Body(new ZodValidationPipe(ReportBody)) body: z.infer<typeof ReportBody>,
+  ) {
+    return this.chat.report(slug, user.sub, messageId, body.reason);
+  }
+
+  /** Open reports grouped by message (hosts and co-hosts). */
+  @Get('reports')
+  reports(@CurrentUser() user: AccessClaims, @Param('slug', slugPipe) slug: string) {
+    return this.chat.openReports(slug, user.sub);
+  }
+
+  @Delete('reports/:messageId')
+  @HttpCode(204)
+  resolve(
+    @CurrentUser() user: AccessClaims,
+    @Param('slug', slugPipe) slug: string,
+    @Param('messageId', idPipe) messageId: string,
+  ) {
+    return this.chat.resolveReports(slug, user.sub, messageId);
+  }
+
+  /** Mutes a member's chat for `minutes`, or unmutes with `null`. */
+  @Put('members/:userId/chat-mute')
+  @HttpCode(204)
+  mute(
+    @CurrentUser() user: AccessClaims,
+    @Param('slug', slugPipe) slug: string,
+    @Param('userId', idPipe) userId: string,
+    @Body(new ZodValidationPipe(MuteBody)) body: z.infer<typeof MuteBody>,
+  ) {
+    return this.chat.setMute(slug, user.sub, userId, body.minutes);
   }
 }

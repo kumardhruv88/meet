@@ -10,6 +10,8 @@ export type AuditAction =
   | 'member.role_changed'
   | 'member.banned'
   | 'member.unbanned'
+  | 'member.chat_muted'
+  | 'message.reports_resolved'
   | 'user.deleted';
 
 export interface AuditEntry {

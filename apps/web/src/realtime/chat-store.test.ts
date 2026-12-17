@@ -116,6 +116,25 @@ describe('chat store', () => {
     expect(store.getState().byId[m.id]?.preview).toBeNull();
   });
 
+  it('tracks chat mutes and rule changes', () => {
+    const store = createChatStore();
+    applyChatEvent(
+      store,
+      { t: 'chat.muted', seq: 1, d: { participantId: 'u1', until: 500 } },
+      null,
+    );
+    expect(store.getState().mutedUntil).toEqual({ u1: 500 });
+    applyChatEvent(
+      store,
+      { t: 'chat.muted', seq: 2, d: { participantId: 'u1', until: null } },
+      null,
+    );
+    expect(store.getState().mutedUntil).toEqual({});
+    const rules = { slowModeSeconds: 10, profanityFilter: true };
+    applyChatEvent(store, { t: 'chat.settings', seq: 3, d: rules }, null);
+    expect(store.getState().rules).toEqual(rules);
+  });
+
   it('shows typing for others until it expires or they send', () => {
     const store = createChatStore();
     applyChatEvent(

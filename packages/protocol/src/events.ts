@@ -85,6 +85,12 @@ export const ChatAttachment = z.object({
 
 export const POLL_MAX_OPTIONS = 10;
 
+/** Why a message was reported (the database checks the same set). */
+export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'spoiler', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+/** Most @mentions one message may carry. */
+export const CHAT_MAX_MENTIONS = 10;
+
 export const ChatPoll = z.object({
   question: z.string().max(300),
   /** Each option's label and who voted for it. */
@@ -218,6 +224,13 @@ export const serverEvents = {
   'chat.reactions': z.object({ messageId: Id, reactions: ChatReactions }),
   'chat.preview': z.object({ id: Id, preview: LinkPreview }),
   'chat.poll': z.object({ messageId: Id, poll: ChatPoll }),
+  /** A member's chat mute changed; `until` null means unmuted. */
+  'chat.muted': z.object({ participantId: ParticipantId, until: Millis.nullable() }),
+  /** Chat rules changed (hosts' room settings). */
+  'chat.settings': z.object({
+    slowModeSeconds: z.number().int().min(0).max(300),
+    profanityFilter: z.boolean(),
+  }),
   /** Not sequenced or replayed: only meaningful right now. */
   'chat.typing': z.object({ participantId: ParticipantId, displayName: z.string().min(1).max(50) }),
   'sync.correct': z.union([

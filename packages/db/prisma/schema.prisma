@@ -88,6 +88,7 @@ model User {
   roomReadStates   RoomReadState[]
   attachments      Attachment[]
   pollVotes        PollVote[]
+  messageReports   MessageReport[]   @relation("ReportReporter")
 
   @@index([isGuest, createdAt])
   @@map("users")
@@ -152,6 +153,7 @@ model Room {
   messages     Message[]
   readStates   RoomReadState[]
   attachments  Attachment[]
+  reports      MessageReport[]
 
   @@index([ownerId, lastActiveAt(sort: Desc)])
   @@map("rooms")
@@ -263,6 +265,7 @@ model Message {
   replies     Message[]         @relation("Reply")
   reactions   MessageReaction[]
   attachments Attachment[]
+  reports     MessageReport[]
   poll        Poll?
 
   @@unique([roomId, clientId])
@@ -347,4 +350,26 @@ model PollVote {
 
   @@id([messageId, userId])
   @@map("poll_votes")
+}
+
+/// A member's report of a message; hosts review open reports (docs/09 §3).
+model MessageReport {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  roomId     String    @map("room_id") @db.Uuid
+  messageId  String    @map("message_id") @db.Uuid
+  reporterId String    @map("reporter_id") @db.Uuid
+  /// Author of the message at report time (kept if the message is deleted).
+  authorId   String?   @map("author_id") @db.Uuid
+  reason     String
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  room     Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User    @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, reporterId])
+  @@index([roomId, resolvedAt])
+  @@index([roomId, authorId, createdAt])
+  @@map("message_reports")
 }

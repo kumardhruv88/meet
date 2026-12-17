@@ -31,6 +31,10 @@ export interface ChatState {
   historyLoaded: boolean;
   /** Messages from others the user has not seen yet. */
   unread: number;
+  /** Chat mutes heard this session: user id → muted until (ms). */
+  mutedUntil: Readonly<Record<string, number>>;
+  /** Chat rules, once the server announces a change (null: use the room's settings). */
+  rules: { slowModeSeconds: number; profanityFilter: boolean } | null;
 }
 
 /** How long a typing hint lasts without a new `chat.typing`. */
@@ -45,6 +49,8 @@ export function createChatStore(): StoreApi<ChatState> {
     olderCursor: null,
     historyLoaded: false,
     unread: 0,
+    mutedUntil: {},
+    rules: null,
   }));
 }
 
@@ -148,6 +154,21 @@ export function applyChatEvent(
         if (m === undefined) return s;
         return { byId: { ...s.byId, [m.id]: { ...m, reactions: message.d.reactions } } };
       });
+      return;
+    case 'chat.muted': {
+      const { participantId, until } = message.d;
+      store.setState((s) => ({
+        mutedUntil:
+          until === null
+            ? Object.fromEntries(
+                Object.entries(s.mutedUntil).filter(([id]) => id !== participantId),
+              )
+            : { ...s.mutedUntil, [participantId]: until },
+      }));
+      return;
+    }
+    case 'chat.settings':
+      store.setState({ rules: message.d });
       return;
     case 'chat.typing':
       if (message.d.participantId === myId) return;

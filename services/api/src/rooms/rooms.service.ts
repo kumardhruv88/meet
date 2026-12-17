@@ -24,7 +24,10 @@ export const RoomSettings = z
     /** Only host/cohost may play, pause, seek or load. */
     hostOnlyControls: z.boolean(),
     pauseOnBuffer: z.boolean(),
+    /** Members (not hosts or co-hosts) may send one message per this many seconds. */
     slowModeSeconds: z.number().int().min(0).max(300),
+    /** Mask listed swear words in chat (docs/09 §3). */
+    profanityFilter: z.boolean(),
     maxParticipants: z.number().int().min(2).max(50),
   })
   .partial()
@@ -74,7 +77,8 @@ export interface MemberView extends PublicUser {
   joinedAt: Date;
 }
 
-const settingsOf = (room: Room): RoomSettings => RoomSettings.catch({}).parse(room.settings);
+export const settingsOf = (room: Pick<Room, 'settings'>): RoomSettings =>
+  RoomSettings.catch({}).parse(room.settings);
 
 const view = (room: Room, member: RoomMember | null): RoomView => ({
   id: room.id,
@@ -146,6 +150,20 @@ export class RoomsService {
           : { settings: { ...settingsOf(room), ...changes.settings } }),
       },
     });
+    const before = settingsOf(room);
+    const after = settingsOf(updated);
+    if (
+      (before.slowModeSeconds ?? 0) !== (after.slowModeSeconds ?? 0) ||
+      (before.profanityFilter ?? false) !== (after.profanityFilter ?? false)
+    ) {
+      await this.bus.publish(room.id, {
+        t: 'chat.settings',
+        d: {
+          slowModeSeconds: after.slowModeSeconds ?? 0,
+          profanityFilter: after.profanityFilter ?? false,
+        },
+      });
+    }
     return view(updated, member);
   }
 

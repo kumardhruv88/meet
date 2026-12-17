@@ -128,6 +128,8 @@ export function applyServerMessage(
     case 'chat.reactions':
     case 'chat.preview':
     case 'chat.poll':
+    case 'chat.muted':
+    case 'chat.settings':
     case 'chat.typing':
       applyChatEvent(stores.chat, message, stores.myId, now);
       return;

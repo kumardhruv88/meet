@@ -13,7 +13,13 @@ export interface RoomSummary {
   ownerId: string;
   createdAt: string;
   myRole: RoomRole | null;
-  settings?: { guestsCanShare?: boolean; hostOnlyControls?: boolean; maxParticipants?: number };
+  settings?: {
+    guestsCanShare?: boolean;
+    hostOnlyControls?: boolean;
+    maxParticipants?: number;
+    slowModeSeconds?: number;
+    profanityFilter?: boolean;
+  };
 }
 
 export interface FriendLists {

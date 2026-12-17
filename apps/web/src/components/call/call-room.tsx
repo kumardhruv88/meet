@@ -321,7 +321,15 @@ function CallLayout({ join }: { join: JoinedRoom }) {
         ) : null}
         {chatOpen ? (
           <div className="fixed inset-x-3 bottom-24 top-20 z-30 md:static md:inset-auto md:z-auto md:w-80 md:shrink-0">
-            <ChatPanel slug={slug} moderator={moderator} onClose={closePanel} />
+            <ChatPanel
+              slug={slug}
+              moderator={moderator}
+              initialRules={{
+                slowModeSeconds: join.room.settings?.slowModeSeconds ?? 0,
+                profanityFilter: join.room.settings?.profanityFilter ?? false,
+              }}
+              onClose={closePanel}
+            />
           </div>
         ) : null}
       </div>

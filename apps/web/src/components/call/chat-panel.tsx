@@ -5,10 +5,12 @@ import { CHAT_EDIT_WINDOW_MS, CHAT_MAX_LENGTH, type ChatMessageWire } from '@wat
 import {
   BarChart3,
   EyeOff,
+  Flag,
   ImagePlus,
   Pencil,
   Reply,
   SendHorizontal,
+  Shield,
   SmilePlus,
   Sticker,
   Trash2,
@@ -43,6 +45,13 @@ import {
   useRoomState,
 } from '../../realtime/provider';
 import { ChatBody } from './chat-body';
+import {
+  ChatRulesPanel,
+  MessageMenu,
+  ReportsPanel,
+  useBlocked,
+  type ChatRules,
+} from './chat-moderation';
 import {
   GifPicker,
   MessageMedia,
@@ -102,11 +111,14 @@ type Row =
 export function ChatPanel({
   slug,
   moderator,
+  initialRules,
   onClose,
 }: {
   slug: string;
   /** Hosts and co-hosts may delete anyone's message. */
   moderator: boolean;
+  /** Chat rules from the room's settings at join time. */
+  initialRules: ChatRules;
   onClose: () => void;
 }) {
   const t = useTranslations('call');
@@ -121,6 +133,10 @@ export function ChatPanel({
   const pending = useChatState((s) => s.pending);
   const olderCursor = useChatState((s) => s.olderCursor);
   const typing = useChatState((s) => s.typing);
+  const mutedUntil = useChatState((s) => s.mutedUntil);
+  const rules = useChatState((s) => s.rules) ?? initialRules;
+  const { blocked, block } = useBlocked();
+  const [view, setView] = useState<'rules' | 'reports' | null>(null);
 
   const [draft, setDraft] = useState('');
   const [spoiler, setSpoiler] = useState(false);
@@ -139,11 +155,30 @@ export function ChatPanel({
     const out: Row[] = [];
     for (const id of order) {
       const message = byId[id];
-      if (message !== undefined) out.push({ kind: 'message', message });
+      // Blocked people's messages are hidden (docs/09 §3).
+      if (message !== undefined && (message.authorId === null || !blocked.has(message.authorId)))
+        out.push({ kind: 'message', message });
     }
     for (const p of pending) out.push({ kind: 'pending', pending: p });
     return out;
-  }, [order, byId, pending]);
+  }, [order, byId, pending, blocked]);
+
+  // My own chat mute, cleared on time without a server event.
+  const myMute = myId === null ? undefined : mutedUntil[myId];
+  const [muteClock, setMuteClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (myMute === undefined) return;
+    const id = setTimeout(
+      () => {
+        setMuteClock(Date.now());
+      },
+      Math.max(0, myMute - Date.now()) + 50,
+    );
+    return () => {
+      clearTimeout(id);
+    };
+  }, [myMute]);
+  const mutedNow = myMute !== undefined && myMute > muteClock;
 
   // ---- list ---------------------------------------------------------------
 
@@ -386,8 +421,10 @@ export function ChatPanel({
       vote: (m, option) => {
         send('chat.vote', { messageId: m.id, option }).catch(fail);
       },
+      block,
+      notice: setNotice,
     }),
-    [send, fail, deliver],
+    [send, fail, deliver, block],
   );
 
   const near = draft.length > CHAT_MAX_LENGTH - 200;
@@ -399,6 +436,36 @@ export function ChatPanel({
     >
       <div className="flex items-center justify-between px-4 py-3">
         <h2 className="text-[17px] font-medium">{t('chat')}</h2>
+        <span className="ml-auto flex items-center gap-1">
+          {moderator ? (
+            <>
+              <button
+                type="button"
+                aria-label={t('chat_rules')}
+                title={t('chat_rules')}
+                aria-pressed={view === 'rules'}
+                onClick={() => {
+                  setView((v) => (v === 'rules' ? null : 'rules'));
+                }}
+                className={toolButton}
+              >
+                <Shield aria-hidden className="size-4" />
+              </button>
+              <button
+                type="button"
+                aria-label={t('chat_reports')}
+                title={t('chat_reports')}
+                aria-pressed={view === 'reports'}
+                onClick={() => {
+                  setView((v) => (v === 'reports' ? null : 'reports'));
+                }}
+                className={toolButton}
+              >
+                <Flag aria-hidden className="size-4" />
+              </button>
+            </>
+          ) : null}
+        </span>
         <button
           type="button"
           onClick={onClose}
@@ -408,6 +475,17 @@ export function ChatPanel({
           <X aria-hidden className="size-4" />
         </button>
       </div>
+
+      {view === 'rules' ? (
+        <ChatRulesPanel slug={slug} rules={rules} onNotice={setNotice} />
+      ) : view === 'reports' ? (
+        <ReportsPanel
+          slug={slug}
+          onDelete={(messageId) => {
+            send('chat.delete', { messageId }).catch(fail);
+          }}
+        />
+      ) : null}
 
       <div
         ref={scrollRef}
@@ -445,6 +523,11 @@ export function ChatPanel({
                       myId={myId}
                       myUsername={myUsername}
                       moderator={moderator}
+                      slug={slug}
+                      authorMuted={
+                        row.message.authorId !== null &&
+                        (mutedUntil[row.message.authorId] ?? 0) > muteClock
+                      }
                       actions={actions}
                     />
                   ) : (
@@ -472,6 +555,15 @@ export function ChatPanel({
           submit();
         }}
       >
+        {mutedNow ? (
+          <p role="status" className="mb-2 text-[12px] text-fg-2">
+            {t('chat_youAreMuted', { time: clock(myMute) })}
+          </p>
+        ) : rules.slowModeSeconds > 0 && !moderator ? (
+          <p className="mb-2 text-[11px] text-fg-3">
+            {t('chat_slowModeOn', { seconds: rules.slowModeSeconds })}
+          </p>
+        ) : null}
         {notice === null ? null : (
           <p role="alert" className="mb-2 text-[12px] text-accent">
             {notice}
@@ -599,6 +691,7 @@ export function ChatPanel({
             }}
             onKeyDown={onKeyDown}
             rows={1}
+            disabled={mutedNow}
             maxLength={CHAT_MAX_LENGTH}
             aria-label={t('chat_placeholder')}
             placeholder={t('chat_placeholder')}
@@ -622,7 +715,9 @@ export function ChatPanel({
             type="submit"
             aria-label={editing === null ? t('chat_send') : t('chat_save')}
             disabled={
-              uploading > 0 || (draft.trim() === '' && (editing !== null || uploads.length === 0))
+              mutedNow ||
+              uploading > 0 ||
+              (draft.trim() === '' && (editing !== null || uploads.length === 0))
             }
             className="grid size-10 place-items-center rounded-[10px] bg-accent-solid text-white hover:bg-accent-solid-hover disabled:opacity-40"
           >
@@ -646,6 +741,8 @@ interface MessageActions {
   remove: (m: ChatMessageWire) => void;
   retry: (p: PendingMessage) => void;
   vote: (m: ChatMessageWire, option: number | null) => void;
+  block: (userId: string) => Promise<void>;
+  notice: (text: string) => void;
 }
 
 const clock = (ms: number) =>
@@ -664,8 +761,12 @@ const MessageRow = memo(function MessageRow({
   myId,
   myUsername,
   moderator,
+  slug,
+  authorMuted,
   actions,
 }: {
+  slug: string;
+  authorMuted: boolean;
   message: ChatMessageWire;
   grouped: boolean;
   parent: ChatMessageWire | undefined;
@@ -794,6 +895,17 @@ const MessageRow = memo(function MessageRow({
               <Trash2 aria-hidden className="size-3.5" />
             </button>
           ) : null}
+          <MessageMenu
+            slug={slug}
+            messageId={message.id}
+            authorId={message.authorId}
+            authorName={message.authorName ?? t('chat_deletedUser')}
+            mine={mine}
+            moderator={moderator}
+            muted={authorMuted}
+            onBlock={actions.block}
+            onDone={actions.notice}
+          />
         </div>
       )}
       {picker ? (
