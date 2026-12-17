@@ -260,14 +260,17 @@ export class WatchlistService {
     return itemView(await this.itemOf(list.id, itemId), userId);
   }
 
-  /** Which of the user's lists already hold this title (the Save button's state). */
-  async holding(userId: string, titleKey: string): Promise<string[]> {
+  /** Which of the user's lists already hold this title, and as which item (the Save menu). */
+  async holding(userId: string, titleKey: string): Promise<{ listId: string; itemId: string }[]> {
     const [type, id] = titleKey.split('-');
-    const row = await this.db.title.findUnique({
-      where: { source_externalId: { source: 'tmdb', externalId: `${type}:${id}` } },
-      select: { id: true },
+    const rows = await this.db.watchlistItem.findMany({
+      where: {
+        watchlist: { ownerId: userId },
+        title: { source: 'tmdb', externalId: `${type ?? ''}:${id ?? ''}` },
+      },
+      select: { id: true, watchlistId: true },
     });
-    return row === null ? [] : this.lists.listsHolding(userId, row.id);
+    return rows.map((r) => ({ listId: r.watchlistId, itemId: r.id }));
   }
 
   // ---- internals ------------------------------------------------------------

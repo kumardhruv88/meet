@@ -72,7 +72,7 @@ describe('watchlists', () => {
     expect(junk.statusCode).toBe(400);
 
     const holding = await me.call('GET', '/v1/watchlists/holding?title=movie-603');
-    expect(holding.json()).toEqual({ listIds: [listId] });
+    expect(holding.json()).toEqual({ holding: [{ listId, itemId: matrix.item.id }] });
 
     // Move the link above the movie, then mark the movie watched with a rating.
     const moved = await me.call('PATCH', `/v1/watchlists/${listId}/items/${linkId}`, {

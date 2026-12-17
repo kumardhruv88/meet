@@ -83,13 +83,13 @@ export class WatchlistController {
     return this.lists.defaultList(user.sub);
   }
 
-  /** Ids of the user's lists holding a title (the Save button's state). */
+  /** The user's lists holding a title, with the item in each (the Save menu's state). */
   @Get('watchlists/holding')
   async holding(
     @CurrentUser() user: AccessClaims,
     @Query(new ZodValidationPipe(HoldingQuery)) query: z.infer<typeof HoldingQuery>,
   ) {
-    return { listIds: await this.lists.holding(user.sub, query.title) };
+    return { holding: await this.lists.holding(user.sub, query.title) };
   }
 
   @Get('watchlists/:id')
