@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TokenBucket } from '../common/token-bucket.js';
 import { memoryStore } from '../kv.js';
 import { MATRIX } from '../test/tmdb-fixtures.js';
-import { parseTitleKey, TmdbClient, TmdbError } from './tmdb.js';
+import { parseTitleKey, TmdbClient, TmdbError, toSummary, toTitleInput } from './tmdb.js';
 
 function fakeFetch() {
   return vi.fn((url: string | URL | Request, _init?: RequestInit) => {
@@ -104,5 +104,86 @@ describe('TmdbClient', () => {
     await bucket.take();
     await bucket.take();
     expect(slept).toEqual([500]);
+  });
+});
+
+describe('TMDB mapping edge cases', () => {
+  it('maps a sparse series and drops what is unsafe or missing', () => {
+    const show = toTitleInput(
+      {
+        id: 1399,
+        name: 'Game of Thrones',
+        original_name: 'Game of Thrones',
+        first_air_date: 'unknown',
+        poster_path: 'https://evil.example/x.jpg',
+        backdrop_path: null,
+        episode_run_time: [],
+        number_of_seasons: 8,
+        tagline: '',
+        original_language: 'en',
+        imdb_id: 'not-an-imdb-id',
+        created_by: [{ name: 'David Benioff' }, {}],
+        videos: {
+          results: [
+            { key: 'tz', site: 'YouTube', type: 'Teaser' },
+            { site: 'Vimeo', type: 'Trailer' },
+          ],
+        },
+        credits: { cast: [{ character: 'nobody' }, { name: 'Emilia Clarke' }] },
+        'watch/providers': {
+          results: { GB: { link: 'http://insecure.example', buy: [{ provider_name: 'no id' }] } },
+        },
+        content_ratings: { results: [{ iso_3166_1: 'GB', rating: '18' }] },
+      },
+      'tv',
+    );
+    expect(show).toMatchObject({
+      externalId: 'tv:1399',
+      type: 'series',
+      year: null,
+      posterPath: null,
+      runtime: null,
+      languages: ['en'],
+      imdbId: null,
+      tmdbRating: null,
+      tmdbVotes: null,
+      metadata: {
+        tagline: null,
+        trailerKey: 'tz',
+        directors: ['David Benioff'],
+        seasons: 8,
+        certification: '18',
+        cast: [{ name: 'Emilia Clarke', character: null, profilePath: null }],
+      },
+      availability: { GB: { link: null, buy: [] } },
+    });
+
+    expect(toSummary({ id: 1, title: 'Adult', adult: true }, 'movie')).toBeNull();
+    expect(toSummary({ id: 2, title: '   ' }, 'movie')).toBeNull();
+    expect(toSummary({ title: 'No id' }, 'movie')).toBeNull();
+    expect(toSummary({ id: 3, name: 'Person', media_type: 'person' })).toBeNull();
+    expect(toTitleInput({ title: 'No id' }, 'movie')).toBeNull();
+    expect(toTitleInput({ id: 4, title: 'Bare' }, 'movie')).toMatchObject({
+      overview: '',
+      genres: [],
+      languages: [],
+      popularity: 0,
+      metadata: { trailerKey: null, certification: null, cast: [], directors: [] },
+      availability: {},
+    });
+  });
+
+  it('lists on-air series and rethrows upstream failures on details', async () => {
+    const fetch = vi.fn((url: string | URL | Request, _init?: RequestInit) => {
+      const href = url instanceof Request ? url.url : (url as string);
+      if (href.includes('/tv/on_the_air'))
+        return Promise.resolve(Response.json({ results: [{ id: 9, name: 'Live Show' }] }));
+      if (href.includes('/movie/popular')) return Promise.resolve(Response.json({}));
+      return Promise.resolve(new Response('', { status: 500 }));
+    });
+    const tmdb = new TmdbClient('key', memoryStore(), fetch, new TokenBucket(100, 100));
+    expect((await tmdb.list('on_air', 'tv', 'IN'))[0]?.key).toBe('tv-9');
+    expect(await tmdb.list('popular', 'movie', 'IN')).toEqual([]);
+    await expect(tmdb.details('tv', 5)).rejects.toBeInstanceOf(TmdbError);
   });
 });

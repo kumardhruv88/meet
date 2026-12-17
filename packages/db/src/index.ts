@@ -52,5 +52,7 @@ export type {
   RoomRole,
   RoomType,
   Session,
+  Title,
+  TitleRating,
   User,
 } from './generated/client.js';
