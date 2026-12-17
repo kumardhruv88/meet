@@ -1,7 +1,7 @@
 'use client';
 
 import { parseSource } from '@watchalong/protocol';
-import { Clapperboard, Link2, Loader2, MonitorUp, Play, X } from 'lucide-react';
+import { Clapperboard, Film, Link2, Loader2, MonitorUp, Play, Radio, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../../lib/api';
@@ -9,14 +9,25 @@ import { useSession } from '../../lib/session';
 import { RealtimeError } from '../../realtime/client';
 import { useRealtime } from '../../realtime/provider';
 
-interface Resolved {
-  mediaId: string;
-  videoId: string;
-  start: number;
-  title: string | null;
-  channel: string | null;
-  thumbnail: string;
-}
+type Resolved =
+  | {
+      kind: 'youtube';
+      mediaId: string;
+      videoId: string;
+      start: number;
+      title: string | null;
+      channel: string | null;
+      thumbnail: string;
+    }
+  | {
+      kind: 'direct';
+      mediaId: string;
+      src: string;
+      format: 'file' | 'hls';
+      title: string;
+      channel: string;
+      thumbnail: null;
+    };
 
 /**
  * "Watch together": paste a link, see what it is, start it for everyone with a
@@ -39,7 +50,7 @@ export function WatchSheet({
   const parsed = parseSource(link);
 
   // Look the video up as soon as the link is recognizable.
-  const lookup = parsed.kind === 'youtube' ? link.trim() : null;
+  const lookup = parsed.kind === 'youtube' || parsed.kind === 'direct' ? link.trim() : null;
   useEffect(() => {
     if (lookup === null) return;
     const controller = new AbortController();
@@ -70,9 +81,18 @@ export function WatchSheet({
     setBusy(true);
     setError(null);
     try {
-      await send('sync.cmd', { op: 'load', mediaId: current.mediaId });
+      await send(
+        'sync.cmd',
+        current.kind === 'youtube'
+          ? { op: 'load', mediaId: current.mediaId }
+          : { op: 'load', mediaId: current.mediaId, src: current.src },
+      );
       // Everyone starts together after a 3-second countdown.
-      await send('sync.cmd', { op: 'play', position: current.start, delayMs: 3_000 });
+      await send('sync.cmd', {
+        op: 'play',
+        position: current.kind === 'youtube' ? current.start : 0,
+        delayMs: 3_000,
+      });
       onClose();
     } catch (e) {
       setError(e instanceof RealtimeError ? e.message : t('watch_failed'));
@@ -125,7 +145,7 @@ export function WatchSheet({
           />
         </label>
 
-        {parsed.kind === 'youtube' && current === null && error === null ? (
+        {lookup !== null && current === null && error === null ? (
           <p className="mt-3 flex items-center gap-2 text-[13px] text-fg-2">
             <Loader2 aria-hidden className="size-4 animate-spin" />
             {t('watch_looking')}
@@ -134,11 +154,21 @@ export function WatchSheet({
 
         {current !== null ? (
           <div className="mt-3 flex gap-3 rounded-[12px] bg-white/[0.04] p-2">
-            <img
-              src={current.thumbnail}
-              alt=""
-              className="aspect-video w-32 shrink-0 rounded-[8px] object-cover"
-            />
+            {current.thumbnail === null ? (
+              <div className="grid aspect-video w-32 shrink-0 place-items-center rounded-[8px] bg-gradient-to-br from-[#ff4545]/30 via-[#3a1418] to-black">
+                {current.format === 'hls' ? (
+                  <Radio aria-hidden className="size-6 text-white/80" />
+                ) : (
+                  <Film aria-hidden className="size-6 text-white/80" />
+                )}
+              </div>
+            ) : (
+              <img
+                src={current.thumbnail}
+                alt=""
+                className="aspect-video w-32 shrink-0 rounded-[8px] object-cover"
+              />
+            )}
             <div className="min-w-0 py-0.5">
               <p className="line-clamp-2 text-[13px] font-medium">
                 {current.title ?? t('watch_untitled')}
@@ -146,6 +176,11 @@ export function WatchSheet({
               {current.channel === null ? null : (
                 <p className="mt-0.5 truncate text-[12px] text-fg-3">{current.channel}</p>
               )}
+              {current.kind === 'direct' ? (
+                <p className="mt-1 inline-flex rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-fg-2">
+                  {current.format === 'hls' ? t('watch_kindStream') : t('watch_kindFile')}
+                </p>
+              ) : null}
             </div>
           </div>
         ) : null}

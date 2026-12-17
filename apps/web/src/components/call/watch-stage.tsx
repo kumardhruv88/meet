@@ -5,21 +5,34 @@ import { youtubeIdOf } from '@watchalong/protocol';
 import { decideCorrection, expectedPosition, type PlaybackState } from '@watchalong/sync-engine';
 import { Maximize, Minimize, Pause, Play, Timer, Users, Volume2, VolumeX, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RealtimeError } from '../../realtime/client';
 import { useRealtime, useRoomState, useSyncState } from '../../realtime/provider';
-import { formatTime, loadYouTube, YT_STATE, type YTPlayer } from '../../lib/youtube';
+import { mountPlayer, type MediaPlayer, type PlayerSource } from '../../lib/players';
+import { formatTime } from '../../lib/youtube';
 import { CamBubbles } from './cinema-stage';
 
 const REACTIONS = ['😂', '😮', '😍', '🔥', '👏', '😭'];
 /** How often the player checks its drift and reports to the room. */
 const TICK_MS = 500;
 const REPORT_EVERY_MS = 1_000;
-/** YouTube cannot change rate finely, so drift is fixed with seeks (docs/05 §6.3). */
+/** Time a seek takes to land, so the target is ahead of where we are now. */
 const SEEK_LATENCY_SEC = 0.3;
 
+/** What to play for a room state: a YouTube embed or a plain video URL. */
+export function playerSourceOf(playback: PlaybackState): PlayerSource | null {
+  const videoId = youtubeIdOf(playback.mediaId);
+  if (videoId !== null) return { kind: 'youtube', videoId };
+  if (playback.src !== undefined) {
+    const hls = /\.m3u8$/i.test(playback.src.split(/[?#]/)[0] ?? '');
+    return { kind: 'video', src: playback.src, hls };
+  }
+  return null;
+}
+
 /**
- * The room watching a YouTube video together (docs/03 "Embed Sync"). The room
+ * The room watching a video together: YouTube or a direct link (docs/03
+ * "Embed Sync" and "Direct media"). The room
  * state decides; this player only follows it: it starts on the scheduled
  * instant, pauses with everyone, and seeks back when it drifts. Controls send
  * commands to the room instead of touching the player directly.
@@ -35,11 +48,13 @@ export function WatchStage({
   const { send, notify } = useRealtime();
   const clock = useSyncState((s) => s.clock);
   const reactions = useRoomState((s) => s.reactions);
-  const videoId = youtubeIdOf(playback.mediaId);
+  // A stable source object: the player is only rebuilt when the video changes.
+  const sourceKey = JSON.stringify(playerSourceOf(playback));
+  const source = useMemo(() => JSON.parse(sourceKey) as PlayerSource | null, [sourceKey]);
 
   const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
-  const playerRef = useRef<YTPlayer | null>(null);
+  const playerRef = useRef<MediaPlayer | null>(null);
   const stateRef = useRef(playback);
   const offsetRef = useRef(0);
   const lastReportRef = useRef(0);
@@ -66,50 +81,25 @@ export function WatchStage({
 
   // Create the player once per video.
   useEffect(() => {
-    if (videoId === null || hostRef.current === null) return;
-    let cancelled = false;
-    const mount = document.createElement('div');
-    hostRef.current.replaceChildren(mount);
-    loadYouTube().then(
-      (YT) => {
-        if (cancelled) return;
-        playerRef.current = new YT.Player(mount, {
-          videoId,
-          width: '100%',
-          height: '100%',
-          playerVars: {
-            controls: 0,
-            disablekb: 1,
-            rel: 0,
-            playsinline: 1,
-            modestbranding: 1,
-            iv_load_policy: 3,
-            fs: 0,
-            origin: window.location.origin,
-          },
-          events: {
-            onReady: (e) => {
-              if (cancelled) return;
-              setDuration(e.target.getDuration());
-              setReady(true);
-            },
-            onError: () => {
-              setFailed(true);
-            },
-          },
-        });
+    const host = hostRef.current;
+    if (source === null || host === null) return;
+    const teardown = mountPlayer(host, source, {
+      onReady: (player) => {
+        playerRef.current = player;
+        setDuration(player.duration());
+        setFailed(false);
+        setReady(true);
       },
-      () => {
+      onError: () => {
         setFailed(true);
       },
-    );
+    });
     return () => {
-      cancelled = true;
-      playerRef.current?.destroy();
+      teardown();
       playerRef.current = null;
       setReady(false);
     };
-  }, [videoId]);
+  }, [source]);
 
   // Follow the room: play, pause, seek and countdown, plus drift reports.
   useEffect(() => {
@@ -122,10 +112,11 @@ export function WatchStage({
       const localNow = Date.now();
       const serverNow = localNow + offsetRef.current;
       const expected = expectedPosition(state, serverNow);
-      const current = player.getCurrentTime();
-      const ytState = player.getPlayerState();
+      const current = player.time();
+      const active = player.isPlaying();
+      const buffering = player.isBuffering();
       setPosition(current);
-      if (duration === 0) setDuration(player.getDuration());
+      if (duration === 0) setDuration(player.duration());
 
       const waiting = state.status === 'playing' && state.at > serverNow;
       setCountdown(waiting ? Math.ceil((state.at - serverNow) / 1000) : null);
@@ -135,12 +126,14 @@ export function WatchStage({
           localPosition: current,
           expectedPosition: expected,
           baseRate: state.rate,
-          supportsRate: false,
+          supportsRate: player.supportsRate,
           seekLatencySec: SEEK_LATENCY_SEC,
         });
-        if (decision.kind === 'seek') player.seekTo(decision.position, true);
-        if (ytState !== YT_STATE.PLAYING && ytState !== YT_STATE.BUFFERING) {
-          player.playVideo();
+        if (decision.kind === 'seek') player.seek(decision.position);
+        // Small drift is caught up smoothly by playing a touch faster or slower.
+        player.setRate(decision.kind === 'rate' ? decision.rate : state.rate);
+        if (!active) {
+          player.play();
           // The browser may block sound-on autoplay: offer a click to join in.
           blockedSince ??= localNow;
           if (localNow - blockedSince > 1_500) setBlocked(true);
@@ -150,8 +143,8 @@ export function WatchStage({
         }
       } else {
         blockedSince = null;
-        if (ytState === YT_STATE.PLAYING || ytState === YT_STATE.BUFFERING) player.pauseVideo();
-        if (Math.abs(current - expected) > 0.5) player.seekTo(expected, true);
+        if (active) player.pause();
+        if (Math.abs(current - expected) > 0.5) player.seek(expected);
       }
 
       if (localNow - lastReportRef.current >= REPORT_EVERY_MS) {
@@ -160,7 +153,7 @@ export function WatchStage({
           mediaId: state.mediaId,
           position: Math.max(0, current),
           rate: state.rate,
-          buffering: ytState === YT_STATE.BUFFERING,
+          buffering,
           adPlaying: false,
         });
       }
@@ -193,6 +186,7 @@ export function WatchStage({
   );
 
   const playing = playback.status === 'playing';
+  const live = duration === Infinity;
   const shown = scrub ?? position;
   const control =
     'grid size-10 place-items-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white';
@@ -202,7 +196,10 @@ export function WatchStage({
       ref={frameRef}
       className="group/watch relative size-full min-h-0 overflow-hidden rounded-2xl bg-black"
     >
-      <div ref={hostRef} className="pointer-events-none absolute inset-0 [&>iframe]:size-full" />
+      <div
+        ref={hostRef}
+        className="pointer-events-none absolute inset-0 [&>iframe]:size-full [&>video]:size-full"
+      />
 
       {failed ? (
         <div className="absolute inset-0 grid place-items-center p-6 text-center text-fg-2">
@@ -225,7 +222,7 @@ export function WatchStage({
         <button
           type="button"
           onClick={() => {
-            playerRef.current?.playVideo();
+            playerRef.current?.play();
             setBlocked(false);
           }}
           className="absolute inset-0 grid place-items-center bg-black/50"
@@ -263,26 +260,28 @@ export function WatchStage({
 
       {/* Controls: they command the room, so everyone stays together. */}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-2 pt-10 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/watch:opacity-100 sm:focus-within:opacity-100">
-        <input
-          type="range"
-          min={0}
-          max={Math.max(duration, 1)}
-          step={0.1}
-          value={Math.min(shown, Math.max(duration, 1))}
-          aria-label={t('watch_seek')}
-          onChange={(e) => {
-            setScrub(Number(e.target.value));
-          }}
-          onPointerUp={() => {
-            if (scrub !== null) command({ op: 'seek', position: scrub });
-            setScrub(null);
-          }}
-          onKeyUp={() => {
-            if (scrub !== null) command({ op: 'seek', position: scrub });
-            setScrub(null);
-          }}
-          className="h-1 w-full cursor-pointer accent-[#ff4545]"
-        />
+        {live ? null : (
+          <input
+            type="range"
+            min={0}
+            max={Math.max(duration, 1)}
+            step={0.1}
+            value={Math.min(shown, Math.max(duration, 1))}
+            aria-label={t('watch_seek')}
+            onChange={(e) => {
+              setScrub(Number(e.target.value));
+            }}
+            onPointerUp={() => {
+              if (scrub !== null) command({ op: 'seek', position: scrub });
+              setScrub(null);
+            }}
+            onKeyUp={() => {
+              if (scrub !== null) command({ op: 'seek', position: scrub });
+              setScrub(null);
+            }}
+            className="h-1 w-full cursor-pointer accent-[#ff4545]"
+          />
+        )}
         <div className="mt-1 flex items-center gap-1">
           <button
             type="button"
@@ -315,10 +314,7 @@ export function WatchStage({
             type="button"
             aria-label={muted ? t('cinema_unmute') : t('cinema_mute')}
             onClick={() => {
-              const player = playerRef.current;
-              if (player === null) return;
-              if (muted) player.unMute();
-              else player.mute();
+              playerRef.current?.setMuted(!muted);
               setMuted(!muted);
             }}
             className={control}
@@ -329,9 +325,16 @@ export function WatchStage({
               <Volume2 aria-hidden className="size-5" />
             )}
           </button>
-          <span className="ml-1 text-[12px] tabular-nums text-white/90">
-            {formatTime(shown)} / {formatTime(duration)}
-          </span>
+          {live ? (
+            <span className="ml-1 flex items-center gap-1.5 rounded-full bg-[#ff4545] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+              <span className="size-1.5 rounded-full bg-white" />
+              {t('watch_live')}
+            </span>
+          ) : (
+            <span className="ml-1 text-[12px] tabular-nums text-white/90">
+              {formatTime(shown)} / {formatTime(duration)}
+            </span>
+          )}
 
           <div className="ml-auto flex items-center gap-0.5">
             {REACTIONS.map((emoji) => (

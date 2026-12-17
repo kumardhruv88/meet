@@ -12,15 +12,25 @@ import { FETCH, KV } from '../tokens.js';
 const ResolveQuery = z.object({ url: z.string().trim().min(1).max(2048) });
 const CACHE_SECONDS = 24 * 60 * 60;
 
-export interface ResolvedSource {
-  kind: 'youtube';
-  mediaId: string;
-  videoId: string;
-  start: number;
-  title: string | null;
-  channel: string | null;
-  thumbnail: string;
-}
+export type ResolvedSource =
+  | {
+      kind: 'youtube';
+      mediaId: string;
+      videoId: string;
+      start: number;
+      title: string | null;
+      channel: string | null;
+      thumbnail: string;
+    }
+  | {
+      kind: 'direct';
+      mediaId: string;
+      src: string;
+      format: 'file' | 'hls';
+      title: string;
+      channel: string;
+      thumbnail: null;
+    };
 
 /**
  * `GET /v1/sources/resolve?url=…` (docs/03): what a pasted link is and how to
@@ -45,7 +55,22 @@ export class SourcesController {
         `${source.site} can't be embedded. Use Cinema share to watch it together.`,
       );
     if (source.kind === 'unknown')
-      fail('VALIDATION_FAILED', 'Paste a YouTube link, or use Cinema share for any other site.');
+      fail(
+        'VALIDATION_FAILED',
+        'Paste a YouTube or video file link (.mp4, .webm, .m3u8), or use Cinema share.',
+      );
+    if (source.kind === 'direct') {
+      const direct: ResolvedSource = {
+        kind: 'direct',
+        mediaId: source.mediaId,
+        src: source.src,
+        format: source.format,
+        title: source.name,
+        channel: new URL(source.src).hostname,
+        thumbnail: null,
+      };
+      return direct;
+    }
     const meta = await this.oembed(source.videoId);
     const resolved: ResolvedSource = {
       ...source,

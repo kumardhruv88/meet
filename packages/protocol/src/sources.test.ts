@@ -19,6 +19,19 @@ describe('parseSource', () => {
     });
   });
 
+  it('reads direct media links with a stable id', () => {
+    const mp4 = parseSource('https://cdn.example.com/films/Big_Buck-Bunny.mp4#t=3');
+    expect(mp4).toMatchObject({
+      kind: 'direct',
+      src: 'https://cdn.example.com/films/Big_Buck-Bunny.mp4',
+      format: 'file',
+      name: 'Big Buck Bunny',
+    });
+    expect(parseSource('https://cdn.example.com/films/Big_Buck-Bunny.mp4')).toEqual(mp4);
+    expect(parseSource('https://live.example.com/a/index.m3u8')).toMatchObject({ format: 'hls' });
+    expect(parseSource('http://cdn.example.com/a.mp4')).toEqual({ kind: 'unknown' });
+  });
+
   it('points paid streaming sites to Cinema share and rejects the rest', () => {
     expect(parseSource('https://www.netflix.com/watch/81234567')).toEqual({
       kind: 'share',

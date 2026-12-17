@@ -14,6 +14,7 @@ const Position = z.number().min(0).max(604_800);
 const Rate = z.number().min(0.25).max(4);
 const Millis = z.number().min(0);
 const ClientMessageId = z.string().min(1).max(64);
+const HttpsUrl = z.url({ protocol: /^https$/ }).max(2048);
 
 // ---- shared payloads --------------------------------------------------------
 
@@ -26,6 +27,8 @@ export const PlaybackState = z.object({
   at: Millis,
   rate: Rate,
   seq: z.number().int().min(0),
+  /** Direct media (mp4/webm/HLS): the https URL every client plays. */
+  src: HttpsUrl.optional(),
 });
 export type PlaybackStateWire = z.infer<typeof PlaybackState>;
 
@@ -41,7 +44,7 @@ export const SyncCommand = z.discriminatedUnion('op', [
   z.object({ op: z.literal('rate'), rate: Rate }),
   /** End the video for everyone (back to the call). */
   z.object({ op: z.literal('stop') }),
-  z.object({ op: z.literal('load'), mediaId: MediaId }),
+  z.object({ op: z.literal('load'), mediaId: MediaId, src: HttpsUrl.optional() }),
 ]);
 
 const ParticipantId = z.string().min(1).max(64);
@@ -62,8 +65,6 @@ const Emoji = z
 export const ChatReactions = z
   .array(z.object({ emoji: Emoji, userIds: z.array(Id).max(200) }))
   .max(50);
-
-const HttpsUrl = z.url({ protocol: /^https$/ }).max(2048);
 
 export const ChatGif = z.object({
   id: z.string().min(1).max(64),

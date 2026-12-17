@@ -13,8 +13,34 @@ export type ParsedSource =
       /** Start time from `t=` / `start=`, in seconds. */
       start: number;
     }
+  | {
+      kind: 'direct';
+      /** `url:<hash>`, stable for the same link. */
+      mediaId: string;
+      /** The https media URL every client plays. */
+      src: string;
+      format: 'file' | 'hls';
+      /** File name, for a title. */
+      name: string;
+    }
   | { kind: 'share'; site: string }
   | { kind: 'unknown' };
+
+const DIRECT_EXT = /\.(mp4|m4v|webm|mov|ogv|ogg|mkv|m3u8)$/i;
+
+/** cyrb53: a fast 53-bit string hash, plenty for a stable media id. */
+function hash53(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const YT_HOSTS = new Set([
@@ -85,6 +111,30 @@ export function parseSource(input: string): ParsedSource {
     return found ?? { kind: 'unknown' };
   }
   for (const [pattern, site] of SHARE_SITES) if (pattern.test(host)) return { kind: 'share', site };
+  const ext = DIRECT_EXT.exec(url.pathname);
+  if (ext !== null && url.protocol === 'https:') {
+    url.hash = '';
+    const src = url.toString();
+    const last = parts.at(-1) ?? '';
+    let file = last;
+    try {
+      file = decodeURIComponent(last);
+    } catch {
+      // keep the raw segment
+    }
+    file = file.replace(DIRECT_EXT, '');
+    return {
+      kind: 'direct',
+      mediaId: `url:${hash53(src)}`,
+      src,
+      format: ext[1]?.toLowerCase() === 'm3u8' ? 'hls' : 'file',
+      name:
+        file
+          .replace(/[._-]+/g, ' ')
+          .trim()
+          .slice(0, 120) || host,
+    };
+  }
   return { kind: 'unknown' };
 }
 

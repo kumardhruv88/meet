@@ -23,7 +23,15 @@ export function reducePlayback(
   if (cmd.op === 'load') {
     return {
       ok: true,
-      state: { mediaId: cmd.mediaId, status: 'paused', position: 0, at: now, rate: 1, seq },
+      state: {
+        mediaId: cmd.mediaId,
+        status: 'paused',
+        position: 0,
+        at: now,
+        rate: 1,
+        seq,
+        ...(cmd.src === undefined ? {} : { src: cmd.src }),
+      },
     };
   }
   if (state === null) return { ok: false, reason: 'no-media' };

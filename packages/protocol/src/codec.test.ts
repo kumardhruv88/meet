@@ -214,6 +214,7 @@ describe('type compatibility', () => {
       at: number;
       rate: number;
       seq: number;
+      src?: string | undefined;
     }>();
     expectTypeOf<PlaybackStateWire>().toExtend<EnginePlaybackState>();
   });

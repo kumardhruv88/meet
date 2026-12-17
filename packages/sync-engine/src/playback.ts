@@ -17,6 +17,8 @@ export interface PlaybackState {
   readonly rate: number;
   /** Monotonic sequence number; clients drop updates with a lower `seq`. */
   readonly seq: number;
+  /** Direct media URL (mp4/webm/HLS) when `mediaId` has no platform player. */
+  readonly src?: string | undefined;
 }
 
 /**

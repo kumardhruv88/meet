@@ -8,10 +8,9 @@ import {
 import { Track } from 'livekit-client';
 import { useEffect, useRef, useState } from 'react';
 import { gridColumns } from '../../lib/call';
-import { youtubeIdOf } from '@watchalong/protocol';
 import { useSyncState } from '../../realtime/provider';
 import { CinemaStage } from './cinema-stage';
-import { WatchStage } from './watch-stage';
+import { playerSourceOf, WatchStage } from './watch-stage';
 import { ParticipantTile } from './participant-tile';
 
 export type ViewMode = 'grid' | 'speaker';
@@ -57,7 +56,7 @@ export function Stage({ view }: { view: ViewMode }) {
 
   // The room is watching a YouTube video together.
   const playback = useSyncState((s) => s.playback);
-  if (playback !== null && playback.status !== 'ended' && youtubeIdOf(playback.mediaId) !== null)
+  if (playback !== null && playback.status !== 'ended' && playerSourceOf(playback) !== null)
     return (
       <div ref={ref} className="size-full min-h-0">
         <WatchStage playback={playback} cameras={cameras} />
