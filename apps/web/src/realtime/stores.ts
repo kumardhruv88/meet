@@ -24,6 +24,8 @@ export interface RoomState {
   participants: Readonly<Record<string, Presence>>;
   /** People waiting in the lobby. */
   lobbyPending: number;
+  /** Recent emoji bursts over the video, newest last. */
+  reactions: readonly { id: number; emoji: string; participantId: string; at: number }[];
 }
 
 export type Correction = ServerPayload<'sync.correct'> & { receivedAt: number };
@@ -56,6 +58,7 @@ export function createRealtimeStores(myId: string | null = null): RealtimeStores
       connection: { status: 'idle', attempt: 0, reason: null },
       participants: {},
       lobbyPending: 0,
+      reactions: [],
     })),
     sync: createStore<SyncState>()(() => ({
       playback: null,
@@ -135,6 +138,19 @@ export function applyServerMessage(
       return;
     case 'sync.correct':
       sync.setState({ correction: { ...message.d, receivedAt: now } });
+      return;
+    case 'reaction':
+      room.setState((s) => ({
+        reactions: [
+          ...s.reactions.filter((r) => now - r.at < 4_000).slice(-29),
+          {
+            id: now + Math.random(),
+            emoji: message.d.emoji,
+            participantId: message.d.participantId,
+            at: now,
+          },
+        ],
+      }));
       return;
     case 'chat.message':
     case 'chat.updated':

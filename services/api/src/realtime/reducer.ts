@@ -60,6 +60,9 @@ export function reducePlayback(
           seq,
         },
       };
+    case 'stop':
+      if (state.status === 'ended') return { ok: false, reason: 'unchanged' };
+      return { ok: true, state: { ...state, status: 'ended', position: here, at: now, seq } };
     case 'rate':
       return { ok: true, state: { ...state, position: here, at: now, rate: cmd.rate, seq } };
   }

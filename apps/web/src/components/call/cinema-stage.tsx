@@ -62,8 +62,6 @@ export function CinemaStage({
     else void frameRef.current?.requestFullscreen();
   };
 
-  const bubbles = cameras.slice(0, MAX_BUBBLES);
-  const extra = cameras.length - bubbles.length;
   const control =
     'grid size-9 place-items-center rounded-full bg-black/60 text-white backdrop-blur transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white';
   const VolumeIcon = volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
@@ -76,20 +74,7 @@ export function CinemaStage({
     >
       <ParticipantTile trackRef={screen} />
 
-      {showCams && bubbles.length > 0 ? (
-        <ul className="pointer-events-none absolute right-3 top-3 flex max-h-[calc(100%-5rem)] flex-col gap-2 overflow-hidden">
-          {bubbles.map((cam) => (
-            <li key={`${cam.participant.identity}:${cam.source}`}>
-              <CamBubble trackRef={cam} />
-            </li>
-          ))}
-          {extra > 0 ? (
-            <li className="grid size-16 place-items-center rounded-full bg-black/60 text-[13px] font-medium text-white backdrop-blur sm:size-20">
-              +{extra}
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
+      {showCams ? <CamBubbles cameras={cameras} /> : null}
 
       <div className="absolute bottom-3 right-3 flex items-center gap-2 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/cinema:opacity-100 sm:focus-within:opacity-100">
         {remote !== null ? (
@@ -155,6 +140,27 @@ export function CinemaStage({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Floating camera bubbles over a movie or video (speaking ring included). */
+export function CamBubbles({ cameras }: { cameras: TrackReferenceOrPlaceholder[] }) {
+  const bubbles = cameras.slice(0, MAX_BUBBLES);
+  const extra = cameras.length - bubbles.length;
+  if (bubbles.length === 0) return null;
+  return (
+    <ul className="pointer-events-none absolute right-3 top-3 flex max-h-[calc(100%-6rem)] flex-col gap-2 overflow-hidden">
+      {bubbles.map((cam) => (
+        <li key={`${cam.participant.identity}:${cam.source}`}>
+          <CamBubble trackRef={cam} />
+        </li>
+      ))}
+      {extra > 0 ? (
+        <li className="grid size-16 place-items-center rounded-full bg-black/60 text-[13px] font-medium text-white backdrop-blur sm:size-20">
+          +{extra}
+        </li>
+      ) : null}
+    </ul>
   );
 }
 

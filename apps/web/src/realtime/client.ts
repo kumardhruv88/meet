@@ -55,7 +55,7 @@ export type AckedEvent =
   | 'chat.vote';
 
 /** Hints that only matter right now: never queued, never acked. */
-export type TransientEvent = 'sync.report' | 'chat.typing';
+export type TransientEvent = 'sync.report' | 'chat.typing' | 'reaction';
 
 /** Server problems, plus the client's own: offline too long, closed, no ack in time. */
 export type RealtimeErrorCode = ErrorCode | 'OFFLINE' | 'CLOSED' | 'TIMEOUT';

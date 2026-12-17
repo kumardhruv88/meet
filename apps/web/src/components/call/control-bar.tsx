@@ -3,6 +3,7 @@
 import { useMediaDeviceSelect, useTrackToggle } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import {
+  Clapperboard,
   Gauge,
   LayoutGrid,
   MessageSquare,
@@ -22,6 +23,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ShareSheet, SilentShareWarning, useCinemaShare } from './share-sheet';
 import type { ViewMode } from './stage';
+import { WatchSheet } from './watch-sheet';
 
 const round =
   'relative grid size-12 place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50';
@@ -102,6 +104,7 @@ export function ControlBar({
   // Tab, window or system audio comes along, so everyone hears the movie being shared.
   const share = useCinemaShare(onDeviceError);
   const [shareSheet, setShareSheet] = useState(false);
+  const [watchSheet, setWatchSheet] = useState(false);
   const [settings, setSettings] = useState(false);
 
   return (
@@ -115,6 +118,17 @@ export function ControlBar({
         />
       ) : null}
       <SilentShareWarning share={share} />
+      {watchSheet ? (
+        <WatchSheet
+          onClose={() => {
+            setWatchSheet(false);
+          }}
+          onShareInstead={() => {
+            setWatchSheet(false);
+            setShareSheet(true);
+          }}
+        />
+      ) : null}
       <RoundButton
         label={mic.enabled ? t('micMute') : t('micUnmute')}
         pressed={!mic.enabled}
@@ -141,6 +155,17 @@ export function ControlBar({
           <VideoOff aria-hidden className="size-5" />
         )}
       </RoundButton>
+      <RoundButton
+        label={t('watch_title')}
+        pressed={watchSheet}
+        tone={watchSheet ? 'active' : 'idle'}
+        onClick={() => {
+          setShareSheet(false);
+          setWatchSheet((v) => !v);
+        }}
+      >
+        <Clapperboard aria-hidden className="size-5" />
+      </RoundButton>
       {canShare ? (
         <RoundButton
           label={share.active ? t('shareStop') : t('shareStart')}
@@ -148,6 +173,7 @@ export function ControlBar({
           tone={share.active ? 'active' : 'idle'}
           disabled={share.pending}
           onClick={() => {
+            setWatchSheet(false);
             setShareSheet((v) => !v);
           }}
         >

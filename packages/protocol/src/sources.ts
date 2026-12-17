@@ -1,0 +1,96 @@
+/**
+ * Source router (docs/03): what a pasted link is, and how the room can watch
+ * it. YouTube plays in a synced embed; sites that only work in their own tab
+ * (paid streaming services) are watched through Cinema share.
+ */
+
+export type ParsedSource =
+  | {
+      kind: 'youtube';
+      /** Canonical room media id, e.g. `yt:dQw4w9WgXcQ`. */
+      mediaId: string;
+      videoId: string;
+      /** Start time from `t=` / `start=`, in seconds. */
+      start: number;
+    }
+  | { kind: 'share'; site: string }
+  | { kind: 'unknown' };
+
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const YT_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+]);
+
+/** Sites to watch with Cinema share (they block embedding or need a login). */
+const SHARE_SITES: [RegExp, string][] = [
+  [/(^|\.)netflix\.com$/, 'Netflix'],
+  [/(^|\.)primevideo\.com$/, 'Prime Video'],
+  [/(^|\.)amazon\.[a-z.]+$/, 'Prime Video'],
+  [/(^|\.)hotstar\.com$/, 'JioHotstar'],
+  [/(^|\.)jiocinema\.com$/, 'JioCinema'],
+  [/(^|\.)disneyplus\.com$/, 'Disney+'],
+  [/(^|\.)crunchyroll\.com$/, 'Crunchyroll'],
+  [/(^|\.)hulu\.com$/, 'Hulu'],
+  [/(^|\.)max\.com$/, 'Max'],
+  [/(^|\.)sonyliv\.com$/, 'SonyLIV'],
+  [/(^|\.)zee5\.com$/, 'ZEE5'],
+  [/(^|\.)mxplayer\.in$/, 'MX Player'],
+  [/(^|\.)twitch\.tv$/, 'Twitch'],
+  [/(^|\.)vimeo\.com$/, 'Vimeo'],
+];
+
+/** `90`, `1m30s`, `1h2m3s` → seconds. */
+function parseStart(raw: string | null): number {
+  if (raw === null || raw === '') return 0;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(raw);
+  if (m === null) return 0;
+  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+}
+
+function youtube(id: string | null | undefined, url: URL): ParsedSource | null {
+  if (id === null || id === undefined || !YT_ID.test(id)) return null;
+  const start = parseStart(url.searchParams.get('t') ?? url.searchParams.get('start'));
+  return { kind: 'youtube', mediaId: `yt:${id}`, videoId: id, start: Math.min(start, 604_800) };
+}
+
+/** Recognizes a pasted link (with or without `https://`). */
+export function parseSource(input: string): ParsedSource {
+  const text = input.trim();
+  if (text === '' || text.length > 2048) return { kind: 'unknown' };
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return { kind: 'unknown' };
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return { kind: 'unknown' };
+  const host = url.hostname.toLowerCase();
+  const parts = url.pathname.split('/').filter(Boolean);
+
+  if (host === 'youtu.be') return youtube(parts[0], url) ?? { kind: 'unknown' };
+  if (YT_HOSTS.has(host)) {
+    const [first, second] = parts;
+    const found =
+      first === 'watch'
+        ? youtube(url.searchParams.get('v'), url)
+        : first === 'shorts' || first === 'embed' || first === 'live' || first === 'v'
+          ? youtube(second, url)
+          : null;
+    return found ?? { kind: 'unknown' };
+  }
+  for (const [pattern, site] of SHARE_SITES) if (pattern.test(host)) return { kind: 'share', site };
+  return { kind: 'unknown' };
+}
+
+/** The YouTube video id inside a room media id, or null for other sources. */
+export function youtubeIdOf(mediaId: string | null | undefined): string | null {
+  if (mediaId?.startsWith('yt:') !== true) return null;
+  const id = mediaId.slice(3);
+  return YT_ID.test(id) ? id : null;
+}

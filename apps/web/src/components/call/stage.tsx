@@ -8,7 +8,10 @@ import {
 import { Track } from 'livekit-client';
 import { useEffect, useRef, useState } from 'react';
 import { gridColumns } from '../../lib/call';
+import { youtubeIdOf } from '@watchalong/protocol';
+import { useSyncState } from '../../realtime/provider';
 import { CinemaStage } from './cinema-stage';
+import { WatchStage } from './watch-stage';
 import { ParticipantTile } from './participant-tile';
 
 export type ViewMode = 'grid' | 'speaker';
@@ -51,6 +54,15 @@ export function Stage({ view }: { view: ViewMode }) {
   const screens = tracks.filter((t) => t.source === Track.Source.ScreenShare);
   const cameras = tracks.filter((t) => t.source === Track.Source.Camera);
   const focusMode = view === 'speaker' || screens.length > 0;
+
+  // The room is watching a YouTube video together.
+  const playback = useSyncState((s) => s.playback);
+  if (playback !== null && playback.status !== 'ended' && youtubeIdOf(playback.mediaId) !== null)
+    return (
+      <div ref={ref} className="size-full min-h-0">
+        <WatchStage playback={playback} cameras={cameras} />
+      </div>
+    );
 
   // Someone is sharing: theater layout, the movie first and cams as bubbles.
   const shared = screens[0];

@@ -255,6 +255,13 @@ export class RealtimeGateway implements OnModuleDestroy {
         return;
       }
 
+      case 'reaction':
+        await this.bus.broadcast(conn.roomId, {
+          t: 'reaction',
+          d: { participantId: conn.userId, emoji: msg.d.emoji },
+        });
+        return;
+
       case 'chat.typing':
         if (now - conn.lastTypingAt < TYPING_EVERY_MS) return;
         conn.lastTypingAt = now;

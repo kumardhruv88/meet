@@ -5,13 +5,14 @@ import { RealtimeGateway } from './realtime/gateway.js';
 import { SyncService } from './realtime/sync.service.js';
 import { RoomsController } from './rooms/rooms.controller.js';
 import { RoomsService } from './rooms/rooms.service.js';
+import { SourcesController } from './sources/sources.controller.js';
 import { FriendsService } from './users/friends.service.js';
 import { UsersController } from './users/users.controller.js';
 import { UsersService } from './users/users.service.js';
 
 /** Users, friends, rooms, chat and the realtime gateway (steps 1.4–1.6, 3.1). */
 @Module({
-  controllers: [UsersController, RoomsController, ChatController],
+  controllers: [UsersController, RoomsController, ChatController, SourcesController],
   providers: [
     UsersService,
     FriendsService,

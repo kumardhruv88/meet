@@ -39,6 +39,8 @@ export const SyncCommand = z.discriminatedUnion('op', [
   z.object({ op: z.literal('pause'), position: Position.optional() }),
   z.object({ op: z.literal('seek'), position: Position }),
   z.object({ op: z.literal('rate'), rate: Rate }),
+  /** End the video for everyone (back to the call). */
+  z.object({ op: z.literal('stop') }),
   z.object({ op: z.literal('load'), mediaId: MediaId }),
 ]);
 
@@ -146,6 +148,8 @@ export const clientEvents = {
     adPlaying: z.boolean().default(false),
   }),
   resume: z.object({ lastSeq: z.number().int().min(0) }),
+  /** An emoji burst over the video (not stored, not acked). */
+  reaction: z.object({ emoji: Emoji }),
   'chat.send': z
     .object({
       /** Stable across retries: the server stores a message once per client id. */
@@ -241,6 +245,8 @@ export const serverEvents = {
     slowModeSeconds: z.number().int().min(0).max(300),
     profanityFilter: z.boolean(),
   }),
+  /** Someone's emoji burst over the video (not sequenced). */
+  reaction: z.object({ participantId: ParticipantId, emoji: Emoji }),
   /** Not sequenced or replayed: only meaningful right now. */
   'chat.typing': z.object({ participantId: ParticipantId, displayName: z.string().min(1).max(50) }),
   'sync.correct': z.union([
