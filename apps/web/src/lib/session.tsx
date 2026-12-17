@@ -6,10 +6,11 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { api, ApiError, type PublicUser, type Session } from './api';
+import { api, ApiError, type PublicUser, type RequestOptions, type Session } from './api';
 
 type SessionState =
   | { status: 'loading' }
@@ -21,6 +22,8 @@ interface SessionContextValue {
   /** Store a session the API just issued (magic link, guest). */
   signIn: (session: Session) => void;
   signOut: () => Promise<void>;
+  /** Calls the API as the signed-in user; renews the token once on 401. */
+  request: <T>(path: string, options?: Omit<RequestOptions, 'token'>) => Promise<T>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -73,12 +76,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [token, apply]);
 
+  const tokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  const request = useCallback(
+    async <T,>(path: string, options: Omit<RequestOptions, 'token'> = {}): Promise<T> => {
+      try {
+        return await api<T>(path, { ...options, token: tokenRef.current ?? undefined });
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 401) throw error;
+        const renewed = await refreshOnce().catch(() => null);
+        apply(renewed);
+        if (renewed === null) throw error;
+        tokenRef.current = renewed.accessToken;
+        return api<T>(path, { ...options, token: renewed.accessToken });
+      }
+    },
+    [apply],
+  );
+
   const signOut = useCallback(async () => {
     await api('/v1/auth/logout', { method: 'POST' }).catch(() => undefined);
     apply(null);
   }, [apply]);
 
-  const value = useMemo(() => ({ state, signIn: apply, signOut }), [state, apply, signOut]);
+  const value = useMemo(
+    () => ({ state, signIn: apply, signOut, request }),
+    [state, apply, signOut, request],
+  );
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 

@@ -34,10 +34,13 @@ interface RequestOptions {
   body?: unknown;
   token?: string | undefined;
   signal?: AbortSignal | undefined;
+  headers?: Record<string, string> | undefined;
 }
 
+export type { RequestOptions };
+
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { accept: 'application/json' };
+  const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.token !== undefined) headers.authorization = `Bearer ${options.token}`;
 

@@ -1,17 +1,17 @@
 import type { Metadata } from 'next';
-import { HomeWelcome } from '../../../components/home-welcome';
+import { AppHeader } from '../../../components/home/app-header';
+import { Dashboard } from '../../../components/home/dashboard';
 import { RequireAuth } from '../../../components/require-auth';
-import { SiteHeader } from '../../../components/site-chrome';
 
 export const metadata: Metadata = { title: 'Home', robots: { index: false } };
 
 export default function HomePage() {
   return (
     <div className="wa-stage min-h-dvh">
-      <SiteHeader />
-      <main id="main" className="mx-auto max-w-6xl px-5 pb-24 pt-12 sm:px-8 sm:pt-20">
+      <AppHeader />
+      <main id="main" className="mx-auto max-w-6xl px-5 pb-24 pt-8 sm:px-8 sm:pt-12">
         <RequireAuth>
-          <HomeWelcome />
+          <Dashboard />
         </RequireAuth>
       </main>
     </div>
