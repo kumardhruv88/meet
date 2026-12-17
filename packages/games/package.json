@@ -1,0 +1,27 @@
+{
+  "name": "@watchalong/games",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Server-authoritative game rule engines and deterministic randomness.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "fast-check": "^5.0.0"
+  }
+}
