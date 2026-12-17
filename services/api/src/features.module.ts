@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { CatalogController } from './catalog/catalog.controller.js';
+import { CatalogService } from './catalog/catalog.service.js';
 import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/chat.service.js';
 import { RealtimeGateway } from './realtime/gateway.js';
@@ -12,7 +14,13 @@ import { UsersService } from './users/users.service.js';
 
 /** Users, friends, rooms, chat and the realtime gateway (steps 1.4–1.6, 3.1). */
 @Module({
-  controllers: [UsersController, RoomsController, ChatController, SourcesController],
+  controllers: [
+    UsersController,
+    RoomsController,
+    ChatController,
+    SourcesController,
+    CatalogController,
+  ],
   providers: [
     UsersService,
     FriendsService,
@@ -20,6 +28,7 @@ import { UsersService } from './users/users.service.js';
     ChatService,
     SyncService,
     RealtimeGateway,
+    CatalogService,
   ],
 })
 export class FeaturesModule {}
