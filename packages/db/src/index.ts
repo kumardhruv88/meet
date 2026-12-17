@@ -18,6 +18,14 @@ export { GUEST_TTL_MS, UsersRepository } from './repositories/users.js';
 export type { IdentityInput, RandomBytes } from './repositories/users.js';
 export { ReportsRepository } from './repositories/reports.js';
 export { TitlesRepository } from './repositories/titles.js';
+export { WatchlistsRepository } from './repositories/watchlists.js';
+export type {
+  ItemProgress,
+  ItemRecord,
+  ItemStatus,
+  ListSummary,
+  NewItem,
+} from './repositories/watchlists.js';
 export type {
   Availability,
   CastMember,
@@ -55,4 +63,6 @@ export type {
   Title,
   TitleRating,
   User,
+  Watchlist,
+  WatchlistItem,
 } from './generated/client.js';

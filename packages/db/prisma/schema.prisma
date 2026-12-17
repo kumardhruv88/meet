@@ -89,6 +89,9 @@ model User {
   attachments      Attachment[]
   pollVotes        PollVote[]
   messageReports   MessageReport[]   @relation("ReportReporter")
+  watchlists       Watchlist[]
+  watchlistItems   WatchlistItem[]
+  itemVotes        WatchlistVote[]
 
   @@index([isGuest, createdAt])
   @@map("users")
@@ -154,6 +157,7 @@ model Room {
   readStates   RoomReadState[]
   attachments  Attachment[]
   reports      MessageReport[]
+  watchlist    Watchlist?
 
   @@index([ownerId, lastActiveAt(sort: Desc)])
   @@map("rooms")
@@ -404,7 +408,8 @@ model Title {
   refreshedAt  DateTime  @map("refreshed_at") @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  ratings TitleRating?
+  ratings        TitleRating?
+  watchlistItems WatchlistItem[]
 
   @@unique([source, externalId])
   @@index([popularity(sort: Desc)])
@@ -428,4 +433,71 @@ model TitleRating {
   title Title @relation(fields: [titleId], references: [id], onDelete: Cascade)
 
   @@map("title_ratings")
+}
+
+// ---- Watchlists (docs/08, docs/11) -----------------------------------------------
+
+/// A personal list (owner) or a room's shared list (room): exactly one is set
+/// (CHECK in the migration). Each user has one default list, made on demand.
+model Watchlist {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  ownerId    String?  @map("owner_id") @db.Uuid
+  roomId     String?  @unique @map("room_id") @db.Uuid
+  name       String
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner User?           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  room  Room?           @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  items WatchlistItem[]
+
+  @@index([ownerId, createdAt])
+  @@map("watchlists")
+}
+
+/// A title from the catalog, or any link (YouTube, a file, a streaming page).
+model WatchlistItem {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  watchlistId String    @map("watchlist_id") @db.Uuid
+  titleId     String?   @map("title_id") @db.Uuid
+  url         String?
+  /// Room media id this item plays as (`yt:…`, `netflix:…`, `url:…`): matches sessions for progress.
+  mediaId     String?   @map("media_id")
+  label       String?
+  addedById   String?   @map("added_by") @db.Uuid
+  /// want | watching | watched | dropped
+  status      String    @default("want")
+  /// `{ position, season?, episode? }`
+  progress    Json      @default("{}")
+  rating      Int?      @db.SmallInt
+  note        String    @default("")
+  /// Fractional ordering: a move writes one row.
+  position    Float
+  addedAt     DateTime  @default(now()) @map("added_at") @db.Timestamptz(3)
+  watchedAt   DateTime? @map("watched_at") @db.Timestamptz(3)
+
+  watchlist Watchlist       @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  title     Title?          @relation(fields: [titleId], references: [id], onDelete: SetNull)
+  addedBy   User?           @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  votes     WatchlistVote[]
+
+  @@unique([watchlistId, titleId])
+  @@unique([watchlistId, mediaId])
+  @@index([watchlistId, position])
+  @@index([titleId])
+  @@index([mediaId])
+  @@map("watchlist_items")
+}
+
+model WatchlistVote {
+  itemId String @map("item_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  /// +1 or -1
+  value  Int    @db.SmallInt
+
+  item WatchlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, userId])
+  @@map("watchlist_votes")
 }
