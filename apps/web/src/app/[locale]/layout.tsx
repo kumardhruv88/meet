@@ -5,6 +5,7 @@ import { NextIntlClientProvider, hasLocale } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { routing } from '../../i18n/routing';
+import { SessionProvider } from '../../lib/session';
 import '../globals.css';
 
 // Self-hosted at build time by next/font: no request to Google at runtime.
@@ -50,7 +51,9 @@ export default async function LocaleLayout({
         >
           {skip}
         </a>
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          <SessionProvider>{children}</SessionProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

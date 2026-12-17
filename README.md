@@ -138,4 +138,12 @@ pnpm --filter @watchalong/api start   # http://localhost:4000 (reads ../../.env)
 - `GET /ready`: Postgres + Redis reachable (503 otherwise).
 - Every error is RFC 9457 Problem Details (`application/problem+json`) with a stable `code` and a `traceId` equal to the `x-request-id` response header.
 
+### Run the app locally
+
+```bash
+pnpm dev   # API on http://localhost:4000 + web on http://localhost:3000
+```
+
+Open http://localhost:3000. Sign in with **Continue as guest**, or with an email link: with `MAIL_DRIVER=log` (the development default) the link is printed in the terminal instead of being emailed. Google/GitHub buttons need `GOOGLE_CLIENT_*` / `GITHUB_CLIENT_*` in `.env`. Set `NEXT_PUBLIC_API_URL` if the API is not on port 4000.
+
 Commits follow [Conventional Commits](https://www.conventionalcommits.org) (enforced by commitlint); staged files are linted and formatted on commit.

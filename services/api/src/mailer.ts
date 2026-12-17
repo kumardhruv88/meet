@@ -28,3 +28,15 @@ export function smtpMailer(env: Env): Mailer {
     },
   };
 }
+
+/** Development: print the email to stdout so the magic link can be clicked from the terminal. */
+export function logMailer(
+  write: (line: string) => void = (line) => process.stdout.write(line),
+): Mailer {
+  return {
+    send(mail) {
+      write(`\n----- email to ${mail.to}: ${mail.subject} -----\n${mail.text}\n-----\n\n`);
+      return Promise.resolve();
+    },
+  };
+}

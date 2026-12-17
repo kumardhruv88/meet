@@ -57,6 +57,8 @@ const envSchema = z
     LIVEKIT_API_KEY: z.string().min(1).optional(),
     LIVEKIT_API_SECRET: z.string().min(1).optional(),
 
+    /** `log` prints emails (magic links) to the API console: no mail server needed locally. Defaults to `smtp` in production, `log` otherwise. */
+    MAIL_DRIVER: z.enum(['smtp', 'log']).optional(),
     SMTP_HOST: z.string().min(1).default('localhost'),
     SMTP_PORT: port.default(1025),
     /** Implicit TLS (port 465). Mailpit in development needs neither TLS nor auth. */

@@ -22,3 +22,14 @@ describe('formatClock', () => {
     expect(formatClock(-5)).toBe('00:00:00');
   });
 });
+
+describe('safeNext', () => {
+  it('keeps same-site paths and rejects other origins', async () => {
+    const { safeNext } = await import('./api');
+    expect(safeNext('/r/mvn-ight-wat')).toBe('/r/mvn-ight-wat');
+    expect(safeNext('//evil.example')).toBe('/home');
+    expect(safeNext('/\\evil.example')).toBe('/home');
+    expect(safeNext('https://evil.example')).toBe('/home');
+    expect(safeNext(null)).toBe('/home');
+  });
+});

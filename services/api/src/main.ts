@@ -4,7 +4,7 @@ import { Redis } from 'ioredis';
 import { Logger } from 'nestjs-pino';
 import { createApp } from './create-app.js';
 import { redisStore } from './redis-kv.js';
-import { smtpMailer } from './mailer.js';
+import { logMailer, smtpMailer } from './mailer.js';
 import { redisRoomBus } from './realtime/redis-room-bus.js';
 import type { ReadinessCheck } from './health/readiness.js';
 
@@ -58,7 +58,10 @@ async function main(): Promise<void> {
     env,
     db,
     kv: redisStore(redis),
-    mailer: smtpMailer(env),
+    mailer:
+      (env.MAIL_DRIVER ?? (env.NODE_ENV === 'production' ? 'smtp' : 'log')) === 'log'
+        ? logMailer()
+        : smtpMailer(env),
     bus,
     readinessChecks,
   });

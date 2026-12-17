@@ -17,6 +17,11 @@
     },
     "generate": {
       "outputs": ["src/generated/**"]
+    },
+    "dev": {
+      "dependsOn": ["^build", "generate"],
+      "cache": false,
+      "persistent": true
     }
   }
 }
