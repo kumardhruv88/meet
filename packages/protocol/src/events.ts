@@ -30,7 +30,12 @@ export const PlaybackState = z.object({
 export type PlaybackStateWire = z.infer<typeof PlaybackState>;
 
 export const SyncCommand = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('play'), position: Position.optional() }),
+  z.object({
+    op: z.literal('play'),
+    position: Position.optional(),
+    /** Countdown: start this many ms from now (at least the 300 ms sync lead). */
+    delayMs: z.number().int().min(0).max(60_000).optional(),
+  }),
   z.object({ op: z.literal('pause'), position: Position.optional() }),
   z.object({ op: z.literal('seek'), position: Position }),
   z.object({ op: z.literal('rate'), rate: Rate }),
@@ -199,6 +204,11 @@ export const serverEvents = {
   'presence.leave': z.object({ participantId: ParticipantId }),
   'presence.update': z.object({ participantId: ParticipantId, status: z.enum(['active', 'away']) }),
   'sync.state': PlaybackState,
+  /** A member's sync badge changed (not sequenced: only the latest matters). */
+  'sync.member': z.object({
+    participantId: ParticipantId,
+    status: z.enum(['synced', 'drifting', 'buffering', 'catching_up']),
+  }),
   /** Full room state: sent on connect, and on resume when the gap is too old to replay. */
   'room.snapshot': z.object({
     /** Latest room event sequence; send it back in `resume` after a reconnect. */

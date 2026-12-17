@@ -385,6 +385,9 @@
     "chat_reason_hate": "नफ़रत भरी बात",
     "chat_reason_sexual": "यौन सामग्री",
     "chat_reason_spoiler": "बिना निशान का स्पॉइलर",
-    "chat_reason_other": "कुछ और"
+    "chat_reason_other": "कुछ और",
+    "sync_drifting": "सिंक से बाहर",
+    "sync_buffering": "बफ़र हो रहा है…",
+    "sync_catching_up": "पकड़ रहे हैं"
   }
 }

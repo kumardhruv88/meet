@@ -34,7 +34,11 @@ export interface SyncState {
   clock: { offset: number; rtt: number } | null;
   /** The latest drift correction the server asked this client to make. */
   correction: Correction | null;
+  /** Members' sync badges, by user id (absent = in sync). */
+  badges: Readonly<Record<string, SyncBadge>>;
 }
+
+export type SyncBadge = ServerPayload<'sync.member'>['status'];
 
 export interface RealtimeStores {
   /** The signed-in user (own messages are never unread, own typing is ignored). */
@@ -53,7 +57,12 @@ export function createRealtimeStores(myId: string | null = null): RealtimeStores
       participants: {},
       lobbyPending: 0,
     })),
-    sync: createStore<SyncState>()(() => ({ playback: null, clock: null, correction: null })),
+    sync: createStore<SyncState>()(() => ({
+      playback: null,
+      clock: null,
+      correction: null,
+      badges: {},
+    })),
   };
 }
 
@@ -119,6 +128,11 @@ export function applyServerMessage(
       if (isNewerState(current, message.d)) sync.setState({ playback: message.d });
       return;
     }
+    case 'sync.member':
+      sync.setState((s) => ({
+        badges: { ...s.badges, [message.d.participantId]: message.d.status },
+      }));
+      return;
     case 'sync.correct':
       sync.setState({ correction: { ...message.d, receivedAt: now } });
       return;

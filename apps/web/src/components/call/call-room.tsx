@@ -28,7 +28,12 @@ import { canModerate, formatDuration, isRole, type Role } from '../../lib/call';
 import type { DevicePrefs } from '../../lib/devices';
 import { useSession } from '../../lib/session';
 import type { Ticket } from '../../realtime/client';
-import { RealtimeProvider, useChatState, useRoomState } from '../../realtime/provider';
+import {
+  RealtimeProvider,
+  useChatState,
+  useRoomState,
+  useSyncState,
+} from '../../realtime/provider';
 import type { JoinedRoom } from '../prejoin/prejoin';
 import { ChatPanel, useChatHistory } from './chat-panel';
 import { ControlBar } from './control-bar';
@@ -172,6 +177,7 @@ function CallLayout({ join }: { join: JoinedRoom }) {
   const lobbyPending = useRoomState((s) => s.lobbyPending);
   const realtime = useRoomState((s) => s.connection);
   const presence = useRoomState((s) => s.participants);
+  const syncBadges = useSyncState((s) => s.badges);
   const away = useMemo(
     () =>
       new Set(
@@ -311,6 +317,7 @@ function CallLayout({ join }: { join: JoinedRoom }) {
               myRole={myRole}
               inCall={inCall}
               away={away}
+              syncBadges={syncBadges}
               lobby={lobby}
               onLobbyChange={loadLobby}
               locked={locked}

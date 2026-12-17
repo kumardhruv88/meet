@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/chat.service.js';
 import { RealtimeGateway } from './realtime/gateway.js';
+import { SyncService } from './realtime/sync.service.js';
 import { RoomsController } from './rooms/rooms.controller.js';
 import { RoomsService } from './rooms/rooms.service.js';
 import { FriendsService } from './users/friends.service.js';
@@ -11,6 +12,13 @@ import { UsersService } from './users/users.service.js';
 /** Users, friends, rooms, chat and the realtime gateway (steps 1.4–1.6, 3.1). */
 @Module({
   controllers: [UsersController, RoomsController, ChatController],
-  providers: [UsersService, FriendsService, RoomsService, ChatService, RealtimeGateway],
+  providers: [
+    UsersService,
+    FriendsService,
+    RoomsService,
+    ChatService,
+    SyncService,
+    RealtimeGateway,
+  ],
 })
 export class FeaturesModule {}

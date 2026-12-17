@@ -39,7 +39,8 @@ export function reducePlayback(
           ...state,
           status: 'playing',
           position: cmd.position ?? here,
-          at: now + START_DELAY_MS,
+          // A countdown start never comes sooner than the sync lead.
+          at: now + Math.max(START_DELAY_MS, cmd.delayMs ?? 0),
           seq,
         },
       };

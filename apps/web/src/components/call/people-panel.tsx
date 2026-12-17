@@ -1,5 +1,6 @@
 'use client';
 
+import type { SyncBadge } from '../../realtime/stores';
 import { Lock, LockOpen, MicOff, MoreHorizontal, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -20,6 +21,7 @@ export function PeoplePanel({
   myRole,
   inCall,
   away,
+  syncBadges,
   lobby,
   onLobbyChange,
   locked,
@@ -32,6 +34,8 @@ export function PeoplePanel({
   inCall: ReadonlySet<string>;
   /** People whose tab is hidden (from realtime presence). */
   away: ReadonlySet<string>;
+  /** Watch-together sync status per member (absent = in sync). */
+  syncBadges: Readonly<Record<string, SyncBadge>>;
   lobby: PublicUser[];
   onLobbyChange: () => void;
   locked: boolean;
@@ -200,6 +204,7 @@ export function PeoplePanel({
               myRole={myRole}
               inCall={inCall.has(member.id)}
               away={away.has(member.id)}
+              badge={syncBadges[member.id]}
               busy={busy}
               act={act}
               slug={slug}
@@ -211,16 +216,24 @@ export function PeoplePanel({
   );
 }
 
+const BADGE_STYLE: Record<Exclude<SyncBadge, 'synced'>, string> = {
+  drifting: 'bg-amber-400/15 text-amber-300',
+  buffering: 'bg-sky-400/15 text-sky-300',
+  catching_up: 'bg-white/10 text-fg-2',
+};
+
 function MemberRow({
   member,
   me,
   myRole,
   inCall,
   away,
+  badge,
   busy,
   act,
   slug,
 }: {
+  badge: SyncBadge | undefined;
   member: RoomMember;
   me: boolean;
   myRole: Role;
@@ -265,6 +278,14 @@ function MemberRow({
             {t(`role_${member.role}`)} · {inCall ? t('inCall') : t('notInCall')}
             {inCall && away ? ` · ${t('away')}` : ''}
           </p>
+          {inCall && badge !== undefined && badge !== 'synced' ? (
+            <p
+              className={`mt-0.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${BADGE_STYLE[badge]}`}
+            >
+              <span aria-hidden className="size-1.5 rounded-full bg-current" />
+              {t(`sync_${badge}`, { name: member.displayName })}
+            </p>
+          ) : null}
         </div>
         {canAct ? (
           <button

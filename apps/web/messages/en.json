@@ -385,6 +385,9 @@
     "chat_reason_hate": "Hate speech",
     "chat_reason_sexual": "Sexual content",
     "chat_reason_spoiler": "Unmarked spoiler",
-    "chat_reason_other": "Something else"
+    "chat_reason_other": "Something else",
+    "sync_drifting": "Out of sync",
+    "sync_buffering": "Buffering…",
+    "sync_catching_up": "Catching up"
   }
 }

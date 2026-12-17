@@ -8,7 +8,6 @@ import {
   type ProblemDetails,
   type ServerMessage,
 } from '@watchalong/protocol';
-import { decideCorrection, expectedPosition } from '@watchalong/sync-engine';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type {} from '@fastify/websocket';
 import type { WebSocket } from 'ws';
@@ -17,13 +16,15 @@ import { ProblemException } from '../common/problem.filter.js';
 import type { KeyValueStore } from '../kv.js';
 import { can } from '../rooms/permissions.js';
 import { BUS, DB, KV } from '../tokens.js';
-import { reducePlayback } from './reducer.js';
 import type { BusMessage, RoomBus } from './room-bus.js';
+import { SyncService } from './sync.service.js';
 import { consumeTicket, type TicketClaims } from './tickets.js';
 
 export const WS_PATH = '/v1/ws';
 export const CLOSE = { INVALID_TICKET: 4001, REMOVED: 4003, RATE_LIMITED: 4008 } as const;
 const HEARTBEAT_MS = 30_000;
+/** Buffering barrier clock (docs/05 §6.4). */
+const BARRIER_TICK_MS = 500;
 /** Per connection: at most 40 messages per 10 s (clock pings are ~1/s). */
 const RATE = { limit: 40, windowMs: 10_000 };
 /** Chat writes per connection: 10 per 10 s (docs/09 §3 flood protection). */
@@ -53,12 +54,14 @@ export class RealtimeGateway implements OnModuleDestroy {
   private readonly rooms = new Map<string, Set<Connection>>();
   private readonly unsubscribe: () => void;
   private heartbeat: NodeJS.Timeout | undefined;
+  private barrierClock: NodeJS.Timeout | undefined;
 
   constructor(
     @Inject(BUS) private readonly bus: RoomBus,
     @Inject(KV) private readonly kv: KeyValueStore,
     @Inject(DB) private readonly db: Db,
     @Inject(ChatService) private readonly chat: ChatService,
+    @Inject(SyncService) private readonly sync: SyncService,
   ) {
     this.unsubscribe = bus.onMessage((m) => {
       this.deliver(m);
@@ -74,10 +77,17 @@ export class RealtimeGateway implements OnModuleDestroy {
       this.sweep();
     }, HEARTBEAT_MS);
     this.heartbeat.unref();
+    this.barrierClock = setInterval(() => {
+      const now = Date.now();
+      for (const roomId of this.rooms.keys())
+        void this.sync.tick(roomId, now).catch(() => undefined);
+    }, BARRIER_TICK_MS);
+    this.barrierClock.unref();
   }
 
   onModuleDestroy(): void {
     clearInterval(this.heartbeat);
+    clearInterval(this.barrierClock);
     this.unsubscribe();
     for (const conns of this.rooms.values())
       for (const c of conns) c.socket.close(1001, 'Server shutting down');
@@ -203,13 +213,7 @@ export class RealtimeGateway implements OnModuleDestroy {
           this.reply(conn, msg.id, denied);
           return;
         }
-        const result = await this.bus.withLock(conn.roomId, async () => {
-          const next = reducePlayback(await this.bus.getPlayback(conn.roomId), msg.d, Date.now());
-          if (!next.ok) return next;
-          await this.bus.setPlayback(conn.roomId, next.state);
-          await this.bus.publish(conn.roomId, { t: 'sync.state', d: next.state });
-          return next;
-        });
+        const result = await this.sync.command(conn.roomId, msg.d);
         if (!result.ok && result.reason === 'no-media') {
           this.reply(
             conn,
@@ -223,25 +227,12 @@ export class RealtimeGateway implements OnModuleDestroy {
       }
 
       case 'sync.report': {
-        const state = await this.bus.getPlayback(conn.roomId);
-        if (state?.status !== 'playing' || state.mediaId !== msg.d.mediaId || msg.d.adPlaying)
-          return;
-        const correction = decideCorrection({
-          localPosition: msg.d.position,
-          expectedPosition: expectedPosition(state, now),
-          baseRate: state.rate,
-        });
-        if (correction.kind === 'rate') {
-          this.send(conn, {
-            t: 'sync.correct',
-            d: { kind: 'rate', rate: correction.rate, durationMs: 5_000 },
-          });
-        } else if (correction.kind === 'seek') {
-          this.send(conn, {
-            t: 'sync.correct',
-            d: { kind: 'seek', position: correction.position },
-          });
-        }
+        const correction = await this.sync.report(
+          { roomId: conn.roomId, userId: conn.userId },
+          msg.d,
+          now,
+        );
+        if (correction !== null) this.send(conn, correction);
         return;
       }
 
@@ -324,6 +315,7 @@ export class RealtimeGateway implements OnModuleDestroy {
     local?.delete(conn);
     if (local?.size === 0) this.rooms.delete(conn.roomId);
     try {
+      await this.sync.leave({ roomId: conn.roomId, userId: conn.userId });
       if (await this.bus.presenceLeave(conn.roomId, conn.userId)) {
         await this.bus.publish(conn.roomId, {
           t: 'presence.leave',
