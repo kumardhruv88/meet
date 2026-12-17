@@ -250,6 +250,8 @@ export const serverEvents = {
   reaction: z.object({ participantId: ParticipantId, emoji: Emoji }),
   /** Not sequenced or replayed: only meaningful right now. */
   'chat.typing': z.object({ participantId: ParticipantId, displayName: z.string().min(1).max(50) }),
+  /** The room's watchlist changed (not sequenced): clients refetch it over REST. */
+  'watchlist.changed': z.object({ watchlistId: Id }),
   'sync.correct': z.union([
     z.object({ kind: z.literal('rate'), rate: Rate, durationMs: Millis.max(30_000) }),
     z.object({ kind: z.literal('seek'), position: Position }),

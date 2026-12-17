@@ -25,6 +25,8 @@ export interface RoomState {
   lobbyPending: number;
   /** Recent emoji bursts over the video, newest last. */
   reactions: readonly { id: number; emoji: string; participantId: string; at: number }[];
+  /** When the room's watchlist last changed (receipt time): open panels refetch on change. */
+  watchlistAt: number;
 }
 
 export type Correction = ServerPayload<'sync.correct'> & { receivedAt: number };
@@ -58,6 +60,7 @@ export function createRealtimeStores(myId: string | null = null): RealtimeStores
       participants: {},
       lobbyPending: 0,
       reactions: [],
+      watchlistAt: 0,
     })),
     sync: createStore<SyncState>()(() => ({
       playback: null,
@@ -161,6 +164,9 @@ export function applyServerMessage(
     case 'chat.settings':
     case 'chat.typing':
       applyChatEvent(stores.chat, message, stores.myId, now);
+      return;
+    case 'watchlist.changed':
+      room.setState({ watchlistAt: now });
       return;
     case 'clock.pong':
     case 'ack':
