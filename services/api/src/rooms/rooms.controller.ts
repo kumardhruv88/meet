@@ -97,6 +97,22 @@ export class RoomsController {
     return this.rooms.remove(slug, user.sub, target, false);
   }
 
+  @Post(':slug/members/:userId/mute')
+  @HttpCode(204)
+  mute(
+    @CurrentUser() user: AccessClaims,
+    @Param('slug', slugPipe) slug: string,
+    @Param('userId', uuidPipe) target: string,
+  ) {
+    return this.rooms.mute(slug, user.sub, target);
+  }
+
+  @Post(':slug/mute-all')
+  @HttpCode(204)
+  muteAll(@CurrentUser() user: AccessClaims, @Param('slug', slugPipe) slug: string) {
+    return this.rooms.muteAll(slug, user.sub);
+  }
+
   @Post(':slug/members/:userId/ban')
   @HttpCode(204)
   ban(

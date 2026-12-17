@@ -4,12 +4,13 @@ import { Mic, MicOff, Video, VideoOff, Volume2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { Link } from '../../i18n/navigation';
-import { api, ApiError, formText, type PublicUser, type Session } from '../../lib/api';
+import { api, ApiError, formText, type Session } from '../../lib/api';
 import { loadPrefs, savePrefs, type DevicePrefs } from '../../lib/devices';
 import { useSession } from '../../lib/session';
 import { fieldClass, primaryButtonClass } from '../auth-shell';
 import type { RoomSummary } from '../home/types';
 import { Avatar } from '../home/panel';
+import { CallRoom } from '../call/call-room';
 import { MicMeter, playTestTone, useNetworkCheck } from './checks';
 import { useMediaPreview, type DeviceLists } from './use-media-preview';
 
@@ -34,9 +35,12 @@ export function PreJoin({ slug }: { slug: string }) {
   const t = useTranslations('prejoin');
   const { state, signIn, request } = useSession();
   const [prefs, setPrefs] = useState<DevicePrefs>(() => loadPrefs(window.localStorage));
-  const media = useMediaPreview(prefs);
   const [room, setRoom] = useState<RoomSummary | null>(null);
   const [phase, setPhase] = useState<Phase>({ name: 'setup' });
+  // In the call LiveKit owns the camera and mic: release the preview's copies.
+  const media = useMediaPreview(
+    phase.name === 'joined' ? { ...prefs, micOn: false, camOn: false } : prefs,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const update = useCallback((patch: Partial<DevicePrefs>) => {
@@ -129,7 +133,17 @@ export function PreJoin({ slug }: { slug: string }) {
     );
   }
 
-  if (phase.name === 'joined') return <Joined slug={slug} room={phase.result.room} />;
+  if (phase.name === 'joined') {
+    return (
+      <CallRoom
+        join={phase.result}
+        prefs={prefs}
+        onRejoin={() => {
+          setPhase({ name: 'setup' });
+        }}
+      />
+    );
+  }
 
   const title = room === null ? t('titleCode', { code: slug }) : t('title', { room: room.name });
   const knock = room?.access === 'knock' && room.myRole === null;
@@ -457,65 +471,6 @@ function NetworkRow() {
         <span className="font-medium text-fg-1">{t('network')}</span>{' '}
         {t(`net_${net.quality}`, { ms: net.ms ?? 0 })}
       </p>
-    </div>
-  );
-}
-
-function Joined({ slug, room }: { slug: string; room: RoomSummary }) {
-  const t = useTranslations('prejoin');
-  const { request } = useSession();
-  const [members, setMembers] = useState<PublicUser[]>([]);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    request<PublicUser[]>(`/v1/rooms/${slug}/members`).then(setMembers, () => undefined);
-  }, [slug, request]);
-
-  return (
-    <div className="wa-tile mx-auto max-w-xl p-7 sm:p-8" aria-live="polite">
-      <p className="flex items-center gap-2 text-sm font-medium text-accent">
-        <span className="wa-live-dot size-2 rounded-full bg-accent" />
-        {room.slug}
-      </p>
-      <h1 className="mt-2 text-[1.75rem] font-semibold leading-tight tracking-[-0.025em] break-words">
-        {t('joinedTitle', { room: room.name })}
-      </h1>
-      <p className="mt-2 leading-relaxed text-fg-2">{t('joinedBody')}</p>
-      {members.length > 0 ? (
-        <>
-          <h2 className="mt-7 text-sm font-medium text-fg-3">{t('inRoom')}</h2>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {members.map((m) => (
-              <li
-                key={m.id}
-                className="flex items-center gap-2 rounded-full bg-white/[0.05] py-1 pl-1 pr-3 text-sm"
-              >
-                <Avatar name={m.displayName} url={m.avatarUrl} />
-                {m.displayName}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      <div className="mt-8 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            void navigator.clipboard.writeText(window.location.href).then(() => {
-              setCopied(true);
-            });
-          }}
-          className="h-11 rounded-[10px] bg-accent-solid px-5 text-[15px] font-medium text-white hover:bg-accent-solid-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          {copied ? t('copied') : t('copyInvite')}
-        </button>
-        <Link
-          href="/home"
-          className="inline-flex h-11 items-center rounded-[10px] border border-white/10 px-5 text-[15px] font-medium hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {t('backHome')}
-        </Link>
-      </div>
     </div>
   );
 }

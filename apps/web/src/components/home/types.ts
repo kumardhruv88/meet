@@ -13,6 +13,7 @@ export interface RoomSummary {
   ownerId: string;
   createdAt: string;
   myRole: RoomRole | null;
+  settings?: { guestsCanShare?: boolean; hostOnlyControls?: boolean; maxParticipants?: number };
 }
 
 export interface FriendLists {
@@ -20,4 +21,10 @@ export interface FriendLists {
   incoming: PublicUser[];
   outgoing: PublicUser[];
   blocked: PublicUser[];
+}
+
+/** `GET /v1/rooms/:slug/members` row. */
+export interface RoomMember extends PublicUser {
+  role: RoomRole;
+  joinedAt: string;
 }

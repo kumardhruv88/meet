@@ -7,3 +7,4 @@ export const KV = Symbol('KV');
 export const MAILER = Symbol('MAILER');
 export const FETCH = Symbol('FETCH');
 export const BUS = Symbol('BUS');
+export const MEDIA = Symbol('MEDIA');

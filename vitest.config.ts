@@ -21,6 +21,7 @@ export default defineConfig({
         // Adapters to real services (Redis, SMTP, Postgres pool): smoke-tested against
         // the live services; their logic is covered through the in-memory versions.
         '**/redis-*.ts',
+        '**/livekit-admin.ts',
         '**/mailer.ts',
         'packages/db/src/client.ts',
       ],

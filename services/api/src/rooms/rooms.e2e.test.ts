@@ -4,14 +4,16 @@ import { decodeJwt } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp } from '../test/app.js';
 import { actAs } from '../test/session.js';
+import { RecordingMediaAdmin } from './media-admin.js';
 import { can, outranks } from './permissions.js';
 
 let testDb: TestDb;
 let app: NestFastifyApplication;
+const media = new RecordingMediaAdmin();
 
 beforeAll(async () => {
   testDb = await createTestDb();
-  app = await createTestApp(testDb.db);
+  app = await createTestApp(testDb.db, [], undefined, { media });
 });
 afterAll(async () => {
   await app.close();
@@ -19,6 +21,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await testDb.reset();
+  media.calls.length = 0;
 });
 
 interface Created {
@@ -129,6 +132,32 @@ describe('rooms', () => {
     await host.call('PATCH', `/v1/rooms/${slug}`, { settings: { maxParticipants: 2 } });
     await viewer.call('POST', `/v1/rooms/${slug}/join`);
     expect((await guest.call('POST', `/v1/rooms/${slug}/join`)).statusCode).toBe(409);
+  });
+});
+
+describe('call moderation', () => {
+  it('hosts mute one or everyone and kicks drop people from the call', async () => {
+    const { slug, host, viewer, guest } = await setup();
+    await viewer.call('POST', `/v1/rooms/${slug}/join`);
+    await guest.call('POST', `/v1/rooms/${slug}/join`);
+    const roomId = (await host.call('GET', `/v1/rooms/${slug}`)).json<{ id: string }>().id;
+
+    expect((await viewer.call('POST', `/v1/rooms/${slug}/mute-all`)).statusCode).toBe(403);
+    expect(
+      (await viewer.call('POST', `/v1/rooms/${slug}/members/${guest.user.id}/mute`)).statusCode,
+    ).toBe(403);
+    expect(
+      (await host.call('POST', `/v1/rooms/${slug}/members/${guest.user.id}/mute`)).statusCode,
+    ).toBe(204);
+    expect((await host.call('POST', `/v1/rooms/${slug}/mute-all`)).statusCode).toBe(204);
+    expect(
+      (await host.call('POST', `/v1/rooms/${slug}/members/${viewer.user.id}/kick`)).statusCode,
+    ).toBe(204);
+    expect(media.calls).toEqual([
+      { action: 'mute', roomId, userId: guest.user.id },
+      { action: 'muteAll', roomId, userId: host.user.id },
+      { action: 'remove', roomId, userId: viewer.user.id },
+    ]);
   });
 });
 

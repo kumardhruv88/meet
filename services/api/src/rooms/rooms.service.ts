@@ -13,7 +13,8 @@ import { fail } from '../common/http.js';
 import type { KeyValueStore } from '../kv.js';
 import type { RoomBus } from '../realtime/room-bus.js';
 import { issueTicket } from '../realtime/tickets.js';
-import { BUS, DB, ENV, KV } from '../tokens.js';
+import { BUS, DB, ENV, KV, MEDIA } from '../tokens.js';
+import type { MediaAdmin } from './media-admin.js';
 import { liveKitToken, type LiveKitJoin } from './livekit.js';
 import { can, outranks, type RoomAction } from './permissions.js';
 
@@ -96,6 +97,7 @@ export class RoomsService {
     @Inject(RoomsRepository) private readonly rooms: RoomsRepository,
     @Inject(KV) private readonly kv: KeyValueStore,
     @Inject(BUS) private readonly bus: RoomBus,
+    @Inject(MEDIA) private readonly media: MediaAdmin,
   ) {}
 
   async create(userId: string, guest: boolean, input: CreateRoom): Promise<RoomView> {
@@ -262,8 +264,22 @@ export class RoomsService {
         where: { roomId_userId: { roomId: room.id, userId: targetId } },
       });
     }
-    // Close their live connections now (after a kick they may rejoin).
-    await this.bus.kick(room.id, targetId);
+    // Close their live connections now (after a kick they may rejoin): realtime and the call.
+    await Promise.all([this.bus.kick(room.id, targetId), this.media.remove(room.id, targetId)]);
+  }
+
+  async mute(slug: string, actorId: string, targetId: string): Promise<void> {
+    const { room, member } = await this.load(slug, actorId);
+    const actor = this.require(member, 'member.mute');
+    const target = await this.target(room.id, targetId);
+    if (!outranks(actor.role, target.role)) fail('FORBIDDEN', 'You cannot mute this member.');
+    await this.media.mute(room.id, targetId);
+  }
+
+  async muteAll(slug: string, actorId: string): Promise<void> {
+    const { room, member } = await this.load(slug, actorId);
+    this.require(member, 'member.mute');
+    await this.media.muteAll(room.id, actorId);
   }
 
   async unban(slug: string, actorId: string, targetId: string): Promise<void> {

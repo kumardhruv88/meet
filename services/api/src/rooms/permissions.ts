@@ -7,6 +7,7 @@ export const ROOM_PERMISSIONS = {
   'room.delete': ['host'],
   'member.admit': ['host', 'cohost'],
   'member.remove': ['host', 'cohost'],
+  'member.mute': ['host', 'cohost'],
   'member.setRole': ['host'],
   'media.screenShare': ['host', 'cohost', 'member'],
 } as const satisfies Record<string, readonly RoomRole[]>;

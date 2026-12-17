@@ -146,4 +146,12 @@ pnpm dev   # API on http://localhost:4000 + web on http://localhost:7645
 
 Open http://localhost:7645. Sign in with **Continue as guest**, or with an email link: with `MAIL_DRIVER=log` (the development default) the link is printed in the terminal instead of being emailed. Google/GitHub buttons need `GOOGLE_CLIENT_*` / `GITHUB_CLIENT_*` in `.env`. Set `NEXT_PUBLIC_API_URL` if the API is not on port 4000.
 
+**Video calls** need a LiveKit server. No Docker: download `livekit_*_windows_amd64.zip` from [LiveKit releases](https://github.com/livekit/livekit/releases), unzip, and run in a second terminal:
+
+```powershell
+.\livekit-server.exe --dev   # ws://localhost:7880, keys devkey / secret (the .env defaults)
+```
+
+Or use a free [LiveKit Cloud](https://cloud.livekit.io) project: set `LIVEKIT_URL` (wss://…), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in `.env`. To test a call alone, join the same room from a second browser profile or a private window.
+
 Commits follow [Conventional Commits](https://www.conventionalcommits.org) (enforced by commitlint); staged files are linted and formatted on commit.

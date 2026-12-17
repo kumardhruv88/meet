@@ -23,6 +23,7 @@ import { memoryRoomBus, type RoomBus } from '../realtime/room-bus.js';
 import type { Mail, Mailer } from '../mailer.js';
 import type { FetchFn } from '../auth/oauth.js';
 import type { ReadinessCheck } from '../health/readiness.js';
+import { RecordingMediaAdmin, type MediaAdmin } from '../rooms/media-admin.js';
 
 export const testEnv = loadEnv({
   NODE_ENV: 'test',
@@ -86,6 +87,7 @@ export interface TestDeps {
   mailer?: Mailer;
   fetch?: FetchFn;
   bus?: RoomBus;
+  media?: MediaAdmin;
 }
 
 export function createTestApp(
@@ -100,6 +102,7 @@ export function createTestApp(
     kv: deps.kv ?? memoryStore(),
     mailer: deps.mailer ?? new FakeMailer(),
     bus: deps.bus ?? memoryRoomBus(),
+    media: deps.media ?? new RecordingMediaAdmin(),
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
     readinessChecks,
     imports: [ProbeModule],
