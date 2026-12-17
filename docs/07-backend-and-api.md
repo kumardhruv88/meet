@@ -106,14 +106,30 @@ Title rows are cached in Postgres and refreshed from TMDB after 24 h (a stale ro
 
 Room list changes are announced on the socket as `watchlist.changed { watchlistId }` (not sequenced). When a room stops or switches media, the matching item records its progress and moves to "watching".
 
+### Recommendations (doc 19 §3)
+
+| Method | Path                               | Description                                                                                            |
+| ------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| GET    | `/v1/discover/for-you?region=`     | 20 personal picks, each with a `reason` (`because`, `friends`, `acclaimed`, `match`, `new`, `popular`) |
+| GET    | `/v1/rooms/{slug}/recommendations` | Group picks for members present (mean taste + least-misery guard)                                      |
+| GET    | `/v1/feedback?title=`              | My signals on a title                                                                                  |
+| PUT    | `/v1/feedback`                     | `{ titleKey, signal: up \| down \| not_interested \| trailer_view \| click, on? }`                     |
+| DELETE | `/v1/feedback`                     | Reset my taste profile                                                                                 |
+
+Taste comes from feedback, the user's own lists (saved, watched, rated) and votes on room lists. Titles are embedded locally with all-MiniLM-L6-v2 (transformers.js, `RECS_EMBEDDER=minilm`, model cached in `RECS_MODEL_DIR`; falls back to a hashing embedder if the model can't load) and the vectors are cached in `title_embeddings`. Candidates are TMDB "more like" for the strongest likes plus trending and top-rated titles, ranked with the §3.4 formula (collaborative filtering = 0 for now) and diversified with MMR (λ = 0.7). Rows are cached 10 minutes per user; any feedback invalidates them.
+
 ### Schedule
 
-| Method | Path                    | Description                             |
-| ------ | ----------------------- | --------------------------------------- |
-| POST   | `/v1/parties`           | Schedule `{roomId, titleId?, startsAt}` |
-| GET    | `/v1/parties?from&to`   | Upcoming                                |
-| POST   | `/v1/parties/{id}/rsvp` | going / maybe / no                      |
-| GET    | `/v1/parties/{id}.ics`  | Calendar file                           |
+| Method           | Path                       | Description                                                                          |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------------------ |
+| POST             | `/v1/parties`              | Schedule `{ roomSlug, name, startsAt, durationMin?, note?, titleKey? }` (not guests) |
+| GET              | `/v1/parties?from&to`      | Upcoming in my rooms (default: next 60 days)                                         |
+| GET              | `/v1/rooms/{slug}/parties` | Upcoming in one room                                                                 |
+| GET/PATCH/DELETE | `/v1/parties/{id}`         | Detail / edit (organizer or room hosts) / cancel                                     |
+| PUT              | `/v1/parties/{id}/rsvp`    | `going`, `maybe` or `no`                                                             |
+| GET              | `/v1/parties/{id}/ics`     | Calendar file                                                                        |
+
+Reminder emails go to people going or maybe a day before (for parties made more than an hour earlier) and 15 minutes before. A once-a-minute sweep runs on whichever instance takes the KV lock; a per-party compare-and-set makes each reminder go out once. Moving the start time re-arms the reminders.
 
 ### Streaming (doc 17)
 
