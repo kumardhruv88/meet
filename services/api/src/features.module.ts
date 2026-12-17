@@ -3,6 +3,8 @@ import { CatalogController, DiscoverController } from './catalog/catalog.control
 import { CatalogService } from './catalog/catalog.service.js';
 import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/chat.service.js';
+import { PartiesController } from './parties/parties.controller.js';
+import { PartiesService } from './parties/parties.service.js';
 import { RealtimeGateway } from './realtime/gateway.js';
 import { RecsController } from './recs/recs.controller.js';
 import { RecsService } from './recs/recs.service.js';
@@ -27,6 +29,7 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     DiscoverController,
     WatchlistController,
     RecsController,
+    PartiesController,
   ],
   providers: [
     UsersService,
@@ -38,6 +41,7 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     CatalogService,
     WatchlistService,
     RecsService,
+    PartiesService,
   ],
 })
 export class FeaturesModule {}
