@@ -8,6 +8,7 @@ import {
 import { Track } from 'livekit-client';
 import { useEffect, useRef, useState } from 'react';
 import { gridColumns } from '../../lib/call';
+import { CinemaStage } from './cinema-stage';
 import { ParticipantTile } from './participant-tile';
 
 export type ViewMode = 'grid' | 'speaker';
@@ -50,6 +51,15 @@ export function Stage({ view }: { view: ViewMode }) {
   const screens = tracks.filter((t) => t.source === Track.Source.ScreenShare);
   const cameras = tracks.filter((t) => t.source === Track.Source.Camera);
   const focusMode = view === 'speaker' || screens.length > 0;
+
+  // Someone is sharing: theater layout, the movie first and cams as bubbles.
+  const shared = screens[0];
+  if (shared !== undefined)
+    return (
+      <div ref={ref} className="size-full min-h-0">
+        <CinemaStage screen={shared} cameras={cameras} />
+      </div>
+    );
 
   if (focusMode && tracks.length > 1) {
     const focus =

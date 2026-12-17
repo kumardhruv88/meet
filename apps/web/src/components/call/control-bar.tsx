@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ShareSheet, SilentShareWarning, useCinemaShare } from './share-sheet';
 import type { ViewMode } from './stage';
 
 const round =
@@ -98,21 +99,22 @@ export function ControlBar({
   const t = useTranslations('call');
   const mic = useTrackToggle({ source: Track.Source.Microphone, onDeviceError });
   const cam = useTrackToggle({ source: Track.Source.Camera, onDeviceError });
-  const share = useTrackToggle({
-    source: Track.Source.ScreenShare,
-    // Tab, window or game audio comes along, so a shared movie or game is heard by everyone.
-    captureOptions: {
-      audio: true,
-      contentHint: 'motion',
-      selfBrowserSurface: 'exclude',
-      surfaceSwitching: 'include',
-    },
-    onDeviceError,
-  });
+  // Tab, window or system audio comes along, so everyone hears the movie being shared.
+  const share = useCinemaShare(onDeviceError);
+  const [shareSheet, setShareSheet] = useState(false);
   const [settings, setSettings] = useState(false);
 
   return (
     <div className="relative flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+      {shareSheet ? (
+        <ShareSheet
+          share={share}
+          onClose={() => {
+            setShareSheet(false);
+          }}
+        />
+      ) : null}
+      <SilentShareWarning share={share} />
       <RoundButton
         label={mic.enabled ? t('micMute') : t('micUnmute')}
         pressed={!mic.enabled}
@@ -141,13 +143,15 @@ export function ControlBar({
       </RoundButton>
       {canShare ? (
         <RoundButton
-          label={share.enabled ? t('shareStop') : t('shareStart')}
-          pressed={share.enabled}
-          tone={share.enabled ? 'active' : 'idle'}
+          label={share.active ? t('shareStop') : t('shareStart')}
+          pressed={share.active || shareSheet}
+          tone={share.active ? 'active' : 'idle'}
           disabled={share.pending}
-          onClick={() => void share.toggle()}
+          onClick={() => {
+            setShareSheet((v) => !v);
+          }}
         >
-          {share.enabled ? (
+          {share.active ? (
             <MonitorX aria-hidden className="size-5" />
           ) : (
             <MonitorUp aria-hidden className="size-5" />

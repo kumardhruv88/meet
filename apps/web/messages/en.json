@@ -388,6 +388,27 @@
     "chat_reason_other": "Something else",
     "sync_drifting": "Out of sync",
     "sync_buffering": "Buffering…",
-    "sync_catching_up": "Catching up"
+    "sync_catching_up": "Catching up",
+    "share_title": "What are you sharing?",
+    "share_movie": "A movie or video",
+    "share_movieHint": "Smooth playback with full stereo sound for everyone. Best for YouTube, streaming sites and games.",
+    "share_screen": "My screen or a document",
+    "share_screenHint": "Sharp text for slides, code and pages.",
+    "share_tipAudio": "Pick a browser tab and switch on \"Share tab audio\" so everyone hears it. On Windows you can also share your entire screen with system audio.",
+    "share_tipNoAudio": "This browser can't share sound. Use Chrome or Edge on a computer so everyone hears the movie.",
+    "share_tipHeadphones": "Wear headphones, so your mic doesn't pick up the movie a second time.",
+    "share_tipBlack": "If friends see a black screen, the site blocks sharing (some paid services do). Try turning off hardware acceleration in your browser settings.",
+    "share_silentTitle": "Nobody can hear your movie",
+    "share_silentBody": "The share has no sound. Share again, choose a browser tab and switch on \"Share tab audio\".",
+    "share_again": "Share again",
+    "share_continueSilent": "Continue without sound",
+    "cinema_volume": "Movie volume",
+    "cinema_mute": "Mute movie",
+    "cinema_unmute": "Unmute movie",
+    "cinema_duck": "Lower when people talk",
+    "cinema_hideCams": "Hide cameras",
+    "cinema_showCams": "Show cameras",
+    "cinema_fullscreen": "Full screen",
+    "cinema_exitFullscreen": "Exit full screen"
   }
 }
