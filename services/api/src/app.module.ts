@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import type { FetchFn } from './auth/oauth.js';
 import { ProblemFilter } from './common/problem.filter.js';
 import { DatabaseModule } from './database.module.js';
+import { FeaturesModule } from './features.module.js';
 import { HealthController } from './health/health.controller.js';
 import type { ReadinessCheck } from './health/readiness.js';
 import type { KeyValueStore } from './kv.js';
@@ -52,6 +53,7 @@ export class AppModule {
         CoreModule.forRoot(options),
         DatabaseModule.forRoot(db),
         AuthModule.forRoot(),
+        FeaturesModule,
         ...imports,
       ],
       controllers: [HealthController],

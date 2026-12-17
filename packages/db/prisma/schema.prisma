@@ -38,6 +38,14 @@ enum RoomAccess {
   @@map("room_access")
 }
 
+enum FriendshipStatus {
+  pending
+  accepted
+  blocked
+
+  @@map("friendship_status")
+}
+
 enum RoomRole {
   host
   cohost
@@ -65,11 +73,15 @@ model User {
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  identities  AuthIdentity[]
-  sessions    Session[]
-  ownedRooms  Room[]         @relation("RoomOwner")
-  memberships RoomMember[]
-  auditEvents AuditLog[]
+  identities      AuthIdentity[]
+  sessions        Session[]
+  ownedRooms      Room[]            @relation("RoomOwner")
+  memberships     RoomMember[]
+  auditEvents     AuditLog[]
+  joinRequests    RoomJoinRequest[]
+  friendshipsSent Friendship[]      @relation("FriendshipRequester")
+  friendshipsLow  Friendship[]      @relation("FriendshipLow")
+  friendshipsHigh Friendship[]      @relation("FriendshipHigh")
 
   @@index([isGuest, createdAt])
   @@map("users")
@@ -127,9 +139,10 @@ model Room {
   lastActiveAt DateTime   @default(now()) @map("last_active_at") @db.Timestamptz(3)
   archivedAt   DateTime?  @map("archived_at") @db.Timestamptz(3)
 
-  owner   User         @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  members RoomMember[]
-  audit   AuditLog[]
+  owner        User              @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members      RoomMember[]
+  audit        AuditLog[]
+  joinRequests RoomJoinRequest[]
 
   @@index([ownerId, lastActiveAt(sort: Desc)])
   @@map("rooms")
@@ -166,4 +179,39 @@ model AuditLog {
   @@index([roomId, at(sort: Desc)])
   @@index([at])
   @@map("audit_log")
+}
+
+/// One row per pair of users. `user_low_id < user_high_id` (CHECK in SQL) makes the
+/// pair unique regardless of who asked. For `blocked`, the requester is the blocker.
+model Friendship {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  userLowId   String           @map("user_low_id") @db.Uuid
+  userHighId  String           @map("user_high_id") @db.Uuid
+  requesterId String           @map("requester_id") @db.Uuid
+  status      FriendshipStatus
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  respondedAt DateTime?        @map("responded_at") @db.Timestamptz(3)
+
+  userLow   User @relation("FriendshipLow", fields: [userLowId], references: [id], onDelete: Cascade)
+  userHigh  User @relation("FriendshipHigh", fields: [userHighId], references: [id], onDelete: Cascade)
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@unique([userLowId, userHighId])
+  @@index([userHighId])
+  @@index([requesterId])
+  @@map("friendships")
+}
+
+/// Waiting room ("knock" access): pending requests until a host admits or denies.
+model RoomJoinRequest {
+  roomId    String   @map("room_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId])
+  @@map("room_join_requests")
 }

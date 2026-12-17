@@ -20,9 +20,8 @@ import { ProblemException } from '../common/problem.filter.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import type { KeyValueStore } from '../kv.js';
 import { ENV, FETCH, KV } from '../tokens.js';
-import { AuthService, publicUser, type ClientInfo, type IssuedSession } from './auth.service.js';
-import { AuthGuard, AuthRateLimitGuard, CurrentUser } from './guards.js';
-import type { AccessClaims } from './access-tokens.js';
+import { AuthService, type ClientInfo, type IssuedSession } from './auth.service.js';
+import { AuthRateLimitGuard } from './guards.js';
 import {
   authorizeUrl,
   exchangeCode,
@@ -212,18 +211,5 @@ export class AuthController {
 
   private clearCookie(reply: FastifyReply): void {
     void reply.clearCookie(REFRESH_COOKIE, { path: '/v1/auth' });
-  }
-}
-
-@Controller('v1/me')
-export class MeController {
-  constructor(@Inject(UsersRepository) private readonly users: UsersRepository) {}
-
-  @Get()
-  @UseGuards(AuthGuard)
-  async me(@CurrentUser() claims: AccessClaims) {
-    const user = await this.users.findById(claims.sub);
-    if (user === null) throw new ProblemException(problem('UNAUTHENTICATED'));
-    return publicUser(user);
   }
 }
