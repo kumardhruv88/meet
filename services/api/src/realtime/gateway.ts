@@ -346,9 +346,16 @@ export class RealtimeGateway implements OnModuleDestroy {
   private deliver(m: BusMessage): void {
     const local = this.rooms.get(m.roomId);
     if (local === undefined) return;
+    if (m.kind === 'event') {
+      // Serialize once per room, not once per socket.
+      const frame = JSON.stringify(m.message);
+      for (const conn of local) {
+        if (conn.socket.readyState === conn.socket.OPEN) conn.socket.send(frame);
+      }
+      return;
+    }
     for (const conn of local) {
-      if (m.kind === 'event') this.send(conn, m.message);
-      else if (conn.userId === m.userId) conn.socket.close(CLOSE.REMOVED, 'Removed from room');
+      if (conn.userId === m.userId) conn.socket.close(CLOSE.REMOVED, 'Removed from room');
     }
   }
 
