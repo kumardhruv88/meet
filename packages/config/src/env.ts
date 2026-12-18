@@ -95,6 +95,10 @@ const envSchema = z
     /** Recommendation embeddings: local MiniLM (default) or the hashing fallback. */
     /** Encrypts Go Live stream keys (any long random string); falls back to the LiveKit secret. */
     STREAM_KEY_SECRET: z.string().min(32).optional(),
+    /** Bearer token Prometheus sends to scrape /metrics. */
+    METRICS_TOKEN: z.string().min(16).optional(),
+    SENTRY_DSN: z.url().optional(),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     RECS_EMBEDDER: z.enum(['minilm', 'hash']).optional(),
     /** Where the MiniLM model is cached after its first download. */
     RECS_MODEL_DIR: z.string().min(1).optional(),
