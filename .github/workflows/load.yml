@@ -89,11 +89,11 @@ jobs:
         run: node services/api/dist/load-seed.js --users "$SOCKETS" > load/users.json
       - uses: grafana/setup-k6-action@v1
       - name: Room joins
-        run: k6 run -e JOIN_RATE="$JOIN_RATE" -e JOIN_USERS=200 --summary-export joins.json load/joins.js
+        run: bash load/report.sh joins k6 run -e JOIN_RATE="$JOIN_RATE" -e JOIN_USERS=200 --summary-export joins.json load/joins.js
       - name: WebSocket fan-out and chat burst
-        run: k6 run -e SOCKETS="$SOCKETS" -e CHAT_RATE="$CHAT_RATE" --summary-export fanout.json load/ws-fanout.js
+        run: bash load/report.sh fanout k6 run -e SOCKETS="$SOCKETS" -e CHAT_RATE="$CHAT_RATE" --summary-export fanout.json load/ws-fanout.js
       - name: Chaos drills
-        run: bash load/chaos.sh
+        run: bash load/report.sh chaos bash load/chaos.sh
       - name: API log
         if: always()
         run: tail -n 200 api.log

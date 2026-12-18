@@ -86,10 +86,16 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check config and rules, then run the rule tests
         run: |
-          docker run --rm -v "$PWD/infra/prometheus:/p" -w /p --entrypoint promtool \
-            prom/prometheus:v3.17.0 check rules alerts.yml
-          docker run --rm -v "$PWD/infra/prometheus:/p" -w /p --entrypoint promtool \
-            prom/prometheus:v3.17.0 test rules alerts.test.yml
+          promtool() {
+            docker run --rm -v "$PWD/infra/prometheus:/p" -w /p --entrypoint promtool \
+              prom/prometheus:v3.17.0 "$@"
+          }
+          if ! { promtool check rules alerts.yml && promtool test rules alerts.test.yml; } > promtool.log 2>&1; then
+            cat promtool.log
+            echo "::error title=promtool::$(tail -n 30 promtool.log | tr '\n' ' ' | cut -c1-3000)"
+            exit 1
+          fi
+          cat promtool.log
       - name: Dashboards are valid JSON
         run: for f in infra/grafana/dashboards/*.json; do jq -e .panels "$f" > /dev/null; done
 
