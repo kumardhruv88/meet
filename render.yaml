@@ -1,0 +1,110 @@
+# Render Blueprint (docs/13 §3): the API as a Docker web service, with managed
+# Postgres and Key Value (Redis-compatible). Secrets are `sync: false`: Render
+# asks for them once when the Blueprint is applied. The web app runs on Vercel.
+services:
+  - type: web
+    name: watchalong-api
+    runtime: docker
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: .
+    plan: starter
+    region: singapore
+    healthCheckPath: /ready
+    # Migrations run before each deploy goes live; a failure keeps the old version up.
+    preDeployCommand: cd /migrate && node node_modules/prisma/build/index.js migrate deploy
+    autoDeploy: true
+    buildFilter:
+      paths: [services/api/**, packages/**, pnpm-lock.yaml]
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: 10000
+      - key: APP_URL
+        sync: false # e.g. https://watchalong.vercel.app
+      - key: API_URL
+        sync: false # this service's public URL
+      - key: DATABASE_URL
+        fromDatabase: { name: watchalong-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: watchalong-kv, property: connectionString }
+      - key: REDIS_KEY_PREFIX
+        value: 'wa:'
+      - key: JWT_PRIVATE_KEY
+        sync: false # openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256
+      - key: IP_HASH_SALT
+        generateValue: true
+      - key: STREAM_KEY_SECRET
+        generateValue: true
+      - key: METRICS_TOKEN
+        generateValue: true
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: STORAGE_DRIVER
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: STORAGE_PUBLIC_URL
+        sync: false
+      - key: MAIL_DRIVER
+        value: smtp
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_SECURE
+        value: 'false'
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: TMDB_API_KEY
+        sync: false
+      - key: OMDB_API_KEY
+        sync: false
+      - key: TENOR_API_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: RECS_EMBEDDER
+        value: hash
+
+  - type: keyvalue
+    name: watchalong-kv
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # private network only
+
+databases:
+  - name: watchalong-db
+    plan: free
+    region: singapore
+    databaseName: watchalong
+    postgresMajorVersion: '17'
