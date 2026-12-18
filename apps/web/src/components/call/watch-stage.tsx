@@ -11,6 +11,7 @@ import { useRealtime, useRoomState, useSyncState } from '../../realtime/provider
 import { mountPlayer, type MediaPlayer, type PlayerSource } from '../../lib/players';
 import { formatTime } from '../../lib/youtube';
 import { CamBubbles } from './cinema-stage';
+import { noteDrift } from '../../lib/qoe';
 
 const REACTIONS = ['😂', '😮', '😍', '🔥', '👏', '😭'];
 /** How often the player checks its drift and reports to the room. */
@@ -123,6 +124,7 @@ export function WatchStage({
       setCountdown(waiting ? Math.ceil((state.at - serverNow) / 1000) : null);
 
       if (state.status === 'playing' && !waiting) {
+        if (active && !buffering) noteDrift(current - expected);
         const decision = decideCorrection({
           localPosition: current,
           expectedPosition: expected,

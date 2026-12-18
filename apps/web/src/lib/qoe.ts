@@ -25,6 +25,7 @@ export interface QoeDigest {
   freezeRatio?: number;
   concealmentRatio?: number;
   rttMs?: number;
+  driftMs?: number;
 }
 
 export const EMPTY_COUNTERS: QoeCounters = {
@@ -76,4 +77,23 @@ export function digest(kind: QoeKind, prev: QoeCounters, next: QoeCounters): Qoe
   if (samples > 0 && concealed >= 0) out.concealmentRatio = round(clamp01(concealed / samples));
   if (next.rtt !== null) out.rttMs = Math.round(Math.min(10_000, next.rtt * 1000));
   return Object.keys(out).length > 1 ? out : null;
+}
+
+// Sync Mode drift samples (ms, absolute), taken while the film is playing.
+let driftSamples: number[] = [];
+
+export function noteDrift(seconds: number): void {
+  if (!Number.isFinite(seconds)) return;
+  driftSamples.push(Math.abs(seconds) * 1000);
+  // ~1 sample a second; keep one window's worth at most.
+  if (driftSamples.length > 120) driftSamples.shift();
+}
+
+/** The window's p95 drift in ms, then starts a new window. */
+export function takeDrift(): number | null {
+  if (driftSamples.length === 0) return null;
+  const sorted = driftSamples.sort((a, b) => a - b);
+  driftSamples = [];
+  const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? 0;
+  return Math.round(Math.min(60_000, p95));
 }

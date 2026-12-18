@@ -7,6 +7,7 @@ import {
   QOE_INTERVAL_MS,
   digest,
   readCounters,
+  takeDrift,
   type QoeCounters,
   type QoeKind,
 } from '../../lib/qoe';
@@ -49,8 +50,13 @@ export function useQoeReporter(): void {
           }
         }
         if (last !== null) {
+          const drift = takeDrift();
           for (const kind of ['content', 'call'] as const) {
-            const body = digest(kind, last[kind], totals[kind]);
+            const measured = digest(kind, last[kind], totals[kind]);
+            const body =
+              kind === 'content' && drift !== null
+                ? { ...(measured ?? { kind }), driftMs: drift }
+                : measured;
             if (body !== null) {
               void request('/v1/telemetry/qoe', { method: 'POST', body }).catch(() => undefined);
             }

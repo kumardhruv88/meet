@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_COUNTERS, digest, readCounters } from './qoe';
+import { EMPTY_COUNTERS, digest, noteDrift, readCounters, takeDrift } from './qoe';
 
 const report = (freeze: number, concealed: number, total: number, rtt?: number) => [
   { type: 'inbound-rtp', kind: 'video', totalFreezesDuration: freeze },
@@ -34,5 +34,18 @@ describe('qoe digests', () => {
   it('ignores junk values', () => {
     const odd = readCounters([{ type: 'inbound-rtp', kind: 'audio', concealedSamples: 'x' }], 30);
     expect(odd.concealedSamples).toBe(0);
+  });
+});
+
+describe('sync drift', () => {
+  it('reports the p95 of absolute drift once per window', () => {
+    expect(takeDrift()).toBeNull();
+    for (let i = 0; i < 19; i++) noteDrift(-0.02);
+    noteDrift(0.4);
+    noteDrift(Number.NaN);
+    expect(takeDrift()).toBe(400);
+    expect(takeDrift()).toBeNull();
+    for (let i = 0; i < 130; i++) noteDrift(0.01);
+    expect(takeDrift()).toBe(10);
   });
 });
