@@ -14,7 +14,12 @@ on:
         default: '50'
   push:
     branches: [main]
-    paths: ['load/**', '.github/workflows/load.yml']
+    # The hot paths: realtime fan-out and chat. Other changes run weekly.
+    paths:
+      - 'load/**'
+      - '.github/workflows/load.yml'
+      - 'services/api/src/realtime/**'
+      - 'services/api/src/chat/**'
   schedule:
     - cron: '0 3 * * 1'
 
