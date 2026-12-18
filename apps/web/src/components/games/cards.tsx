@@ -56,7 +56,7 @@ export function PlayingCard({
   );
   const look = `${base} border-zinc-300 bg-white ${selected ? '-translate-y-2 ring-2 ring-accent' : ''} ${dim ? 'opacity-45' : ''}`;
   return onClick === undefined ? (
-    <div className={look} aria-label={label ?? `${face.rank}${face.suit}`}>
+    <div role="img" className={look} aria-label={label ?? `${face.rank}${face.suit}`}>
       {body}
     </div>
   ) : (
@@ -112,7 +112,7 @@ export function ClashCardView({
   const name = `${card.colour ?? 'wild'} ${card.kind}`;
   if (onClick === undefined)
     return (
-      <div className={look} aria-label={name}>
+      <div role="img" className={look} aria-label={name}>
         {inner}
       </div>
     );

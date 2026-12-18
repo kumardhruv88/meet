@@ -56,7 +56,7 @@ export function Die({ value, rolling = false }: { value: number | null; rolling?
     <svg
       viewBox="0 0 3.6 3.6"
       className={`size-12 drop-shadow ${rolling ? 'animate-spin' : ''}`}
-      aria-label={value === null ? '' : String(value)}
+      {...(value === null ? { 'aria-hidden': true } : { role: 'img', 'aria-label': String(value) })}
     >
       <rect x="0.1" y="0.1" width="3.4" height="3.4" rx="0.7" fill="#fff" />
       {(PIPS[value ?? 0] ?? []).map(([x, y]) => (
