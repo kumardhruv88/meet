@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import type { Env } from '@watchalong/config';
 import { TasteRepository, type Db, type FeedbackSignal, type TasteSignal } from '@watchalong/db';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -8,6 +14,7 @@ import { fail } from '../common/http.js';
 import type { KeyValueStore } from '../kv.js';
 import type { RoomBus } from '../realtime/room-bus.js';
 import { BUS, DB, ENV, KV } from '../tokens.js';
+import { cfScore, enoughData, trainAls, type Interaction } from './als.js';
 import { hashEmbedder, miniLmEmbedder, normalize, type Embedder } from './embedder.js';
 import {
   embeddingText,
@@ -19,6 +26,7 @@ import {
   weightOf,
   type Candidate,
   type Reason,
+  SIGNAL_WEIGHT,
 } from './rank.js';
 
 export type Recommendation = TitleSummary & { reason: Reason };
@@ -61,14 +69,28 @@ const SEEN = new Set<TasteSignal['kind']>(['watched', 'watchlist', 'rated', 'up'
 
 type Pool = Map<string, { summary: TitleSummary; because: string | null }>;
 
+/** Collaborative filtering retrains once a day; factors live a little longer. */
+const CF_TTL_SECONDS = 2 * 24 * 60 * 60;
+const CF_CHECK_MS = 60 * 60 * 1000;
+const cfUserKey = (userId: string) => `recs:cf:user:${userId}`;
+const CF_ITEMS_KEY = 'recs:cf:items';
+
+export interface CfTraining {
+  trained: boolean;
+  users: number;
+  items: number;
+}
+
 /**
  * Recommender v1 (docs/19 §3): content-based taste vectors from local
  * embeddings, the doc's ranking formula, MMR diversity, and least-misery
  * group picks for a room.
  */
 @Injectable()
-export class RecsService {
+export class RecsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RecsService.name);
+  private nightly: NodeJS.Timeout | undefined;
+  private readonly test: boolean;
   private readonly taste: TasteRepository;
   readonly embedder: Embedder;
 
@@ -80,12 +102,72 @@ export class RecsService {
     @Inject(CatalogService) private readonly catalog: CatalogService,
   ) {
     this.taste = new TasteRepository(db);
+    this.test = env.NODE_ENV === 'test';
     this.embedder =
       env.NODE_ENV === 'test' || env.RECS_EMBEDDER === 'hash'
         ? hashEmbedder()
         : miniLmEmbedder((error) => {
             this.logger.warn({ err: error }, 'MiniLM unavailable; using hashing embeddings');
           }, env.RECS_MODEL_DIR);
+  }
+
+  onModuleInit(): void {
+    if (this.test) return;
+    this.nightly = setInterval(() => void this.nightlyCf(), CF_CHECK_MS);
+    this.nightly.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.nightly);
+  }
+
+  /** Once a day across instances (a KV lock), retrain collaborative filtering. */
+  async nightlyCf(): Promise<CfTraining | null> {
+    if ((await this.kv.increment('recs:cf:nightly', 23 * 60 * 60)) !== 1) return null;
+    try {
+      return await this.trainCf();
+    } catch (error) {
+      this.logger.warn({ err: error }, 'Collaborative filtering training failed');
+      return null;
+    }
+  }
+
+  /**
+   * Stage 2 (docs/19 §3.3): implicit ALS over every user's positive signals,
+   * only once there are enough active users for it to beat content alone.
+   */
+  async trainCf(minUsers?: number, minInteractions?: number): Promise<CfTraining> {
+    const interactions: Interaction[] = (await this.taste.interactions()).map((r) => ({
+      user: r.userId,
+      item: r.externalId,
+      weight: SIGNAL_WEIGHT[r.kind],
+    }));
+    if (!enoughData(interactions, minUsers, minInteractions))
+      return { trained: false, users: 0, items: 0 };
+    const model = trainAls(interactions);
+    await this.kv.set(
+      CF_ITEMS_KEY,
+      JSON.stringify(Object.fromEntries(model.items)),
+      CF_TTL_SECONDS,
+    );
+    for (const [user, vector] of model.users)
+      await this.kv.set(cfUserKey(user), JSON.stringify(vector), CF_TTL_SECONDS);
+    this.logger.log(
+      `Collaborative filtering: ${String(model.users.size)} users × ${String(model.items.size)} titles`,
+    );
+    return { trained: true, users: model.users.size, items: model.items.size };
+  }
+
+  /** The cf term for each candidate, or nothing before the first training. */
+  private async cfFor(userId: string): Promise<Map<string, number> | null> {
+    const [userRaw, itemsRaw] = await Promise.all([
+      this.kv.get(cfUserKey(userId)),
+      this.kv.get(CF_ITEMS_KEY),
+    ]);
+    if (userRaw === null || itemsRaw === null) return null;
+    const user = JSON.parse(userRaw) as number[];
+    const items = JSON.parse(itemsRaw) as Record<string, number[]>;
+    return new Map(Object.entries(items).map(([id, v]) => [id, cfScore(user, v)]));
   }
 
   /** "For you" on Discover. */
@@ -107,7 +189,8 @@ export class RecsService {
       ),
     );
     const friends = await this.taste.friendsTitles(userId);
-    const result = this.rank(pool, vectors, taste, friends, now);
+    const cf = await this.cfFor(userId);
+    const result = this.rank(pool, vectors, taste, friends, now, [], cf);
     await this.kv.set(cacheKey, JSON.stringify(result), CACHE_SECONDS);
     return result;
   }
@@ -317,6 +400,7 @@ export class RecsService {
     friends: Map<string, number>,
     now: Date,
     members: number[][] = [],
+    cf: Map<string, number> | null = null,
   ): Recommendation[] {
     let candidates: (Candidate & { summary: TitleSummary })[] = [];
     for (const [id, c] of pool) {
@@ -331,6 +415,7 @@ export class RecsService {
         friends: friends.get(id) ?? 0,
         because: c.because,
         summary: c.summary,
+        ...(cf === null ? {} : { cf: cf.get(id) ?? 0 }),
       });
     }
     candidates = leastMisery(candidates, members);

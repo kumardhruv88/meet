@@ -111,6 +111,56 @@ export class TasteRepository {
     return out.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
   }
 
+  /**
+   * Every positive implicit signal (saves, watches, thumbs-up, up-votes) for
+   * collaborative filtering, newest first and capped so a nightly job stays bounded.
+   */
+  async interactions(
+    limit = 500_000,
+  ): Promise<{ userId: string; externalId: string; kind: TasteSignal['kind'] }[]> {
+    const [feedback, items, votes] = await Promise.all([
+      this.db.titleFeedback.findMany({
+        where: { signal: 'up' },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        select: { userId: true, title: { select: { externalId: true } } },
+      }),
+      this.db.watchlistItem.findMany({
+        where: { titleId: { not: null }, watchlist: { ownerId: { not: null } } },
+        orderBy: { addedAt: 'desc' },
+        take: limit,
+        select: {
+          status: true,
+          watchlist: { select: { ownerId: true } },
+          title: { select: { externalId: true } },
+        },
+      }),
+      this.db.watchlistVote.findMany({
+        where: { value: { gt: 0 }, item: { titleId: { not: null } } },
+        take: limit,
+        select: { userId: true, item: { select: { title: { select: { externalId: true } } } } },
+      }),
+    ]);
+    const out: { userId: string; externalId: string; kind: TasteSignal['kind'] }[] = [];
+    for (const f of feedback)
+      out.push({ userId: f.userId, externalId: f.title.externalId, kind: 'up' });
+    for (const i of items) {
+      const owner = i.watchlist.ownerId;
+      if (owner === null || i.title === null) continue;
+      out.push({
+        userId: owner,
+        externalId: i.title.externalId,
+        kind: i.status === 'watched' ? 'watched' : 'watchlist',
+      });
+    }
+    for (const v of votes) {
+      const title = v.item.title;
+      if (title !== null)
+        out.push({ userId: v.userId, externalId: title.externalId, kind: 'voted_up' });
+    }
+    return out;
+  }
+
   /** External ids of titles on this user's friends' personal lists (the "social" factor). */
   async friendsTitles(userId: string): Promise<Map<string, number>> {
     const friendships = await this.db.friendship.findMany({

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createTestApp } from '../test/app.js';
 import { actAs } from '../test/session.js';
 import { MATRIX } from '../test/tmdb-fixtures.js';
-import { blend, tasteOf } from './recs.service.js';
+import { RecsService, blend, tasteOf } from './recs.service.js';
 
 let testDb: TestDb;
 let app: NestFastifyApplication;
@@ -111,6 +111,27 @@ describe('recommendations', () => {
     expect((await me.call('DELETE', '/v1/feedback')).json()).toEqual({ removed: 0 });
     const bad = await me.call('PUT', '/v1/feedback', { titleKey: 'movie-603', signal: 'meh' });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('trains collaborative filtering once there is enough activity', async () => {
+    const recs = app.get(RecsService);
+    const a = await actAs(app, testDb.db, 'cf_a');
+    const b = await actAs(app, testDb.db, 'cf_b');
+    await a.call('PUT', '/v1/feedback', { titleKey: 'movie-603', signal: 'up' });
+    await b.call('PUT', '/v1/feedback', { titleKey: 'movie-603', signal: 'up' });
+
+    // docs/19 §3.3: off until thousands of users are active.
+    expect(await recs.trainCf()).toEqual({ trained: false, users: 0, items: 0 });
+    expect(await recs.trainCf(2, 1)).toEqual({ trained: true, users: 2, items: 1 });
+    // The cf term now feeds the row; it still serves the same picks.
+    const row = await a.call('GET', '/v1/discover/for-you?region=in');
+    expect(row.statusCode).toBe(200);
+    expect(row.json<{ results: unknown[] }>().results.length).toBeGreaterThan(0);
+
+    // Once a day across instances: the lock lets one run through.
+    const first = await recs.nightlyCf();
+    expect(first).toEqual({ trained: false, users: 0, items: 0 });
+    expect(await recs.nightlyCf()).toBeNull();
   });
 
   it('seeds a new user from onboarding picks', async () => {

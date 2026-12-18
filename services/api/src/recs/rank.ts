@@ -94,6 +94,8 @@ export interface Candidate {
   friends: number;
   /** Came from "more like X" for a title the user liked. */
   because: string | null;
+  /** Collaborative-filtering preference in [0, 1] (stage 2); absent before it trains. */
+  cf?: number;
 }
 
 export type Reason =
@@ -111,7 +113,7 @@ export interface Scored<T extends Candidate = Candidate> {
   reason: Reason;
 }
 
-/** The ranking formula (docs/19 §3.4); `cf` is 0 until collaborative filtering exists. */
+/** The ranking formula (docs/19 §3.4); `cf` is 0 until collaborative filtering has trained. */
 export function score<T extends Candidate>(
   c: T,
   taste: readonly number[] | null,
@@ -126,6 +128,7 @@ export function score<T extends Candidate>(
     0.15 * q +
     0.1 * fresh +
     0.1 * social +
+    0.2 * (c.cf ?? 0) +
     (taste === null ? 0.2 * q : 0);
   return { item: c, score: total, sim, reason: reasonFor(c, sim, q, fresh, social) };
 }
