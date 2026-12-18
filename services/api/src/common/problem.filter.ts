@@ -6,6 +6,7 @@ import {
   type ArgumentsHost,
   type ExceptionFilter,
 } from '@nestjs/common';
+import { captureException } from '@sentry/node';
 import { problem, type ErrorCode, type ProblemDetails } from '@watchalong/protocol';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
@@ -67,6 +68,11 @@ export class ProblemFilter implements ExceptionFilter {
     const body = toProblem(error, request.id);
     if (body.status >= 500) {
       this.logger.error({ err: error, reqId: request.id }, 'Unhandled error');
+      // A no-op unless SENTRY_DSN set up the client at boot.
+      captureException(error, {
+        tags: { route: request.routeOptions.url ?? 'unmatched' },
+        extra: { reqId: request.id },
+      });
     }
     void reply.status(body.status).type('application/problem+json').send(body);
   }

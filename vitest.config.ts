@@ -24,6 +24,9 @@ export default defineConfig({
         '**/livekit-admin.ts',
         '**/mailer.ts',
         'packages/db/src/client.ts',
+        // Boot-time preload that only switches on SDKs when their env vars are set.
+        'services/api/src/observability/instrument.ts',
+        'services/api/src/observability/tracing.ts',
         // Thin wrappers over <video> and the YouTube iframe: only a real browser plays
         // media, so the watch journeys cover them, not jsdom.
         'apps/web/src/lib/players.ts',
