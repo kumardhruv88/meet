@@ -537,6 +537,9 @@ importers:
       '@watchalong/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@watchalong/games':
+        specifier: workspace:*
+        version: link:../../packages/games
       '@watchalong/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

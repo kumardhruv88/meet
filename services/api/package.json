@@ -26,6 +26,7 @@
     "@nestjs/platform-fastify": "^12.7.2",
     "@watchalong/config": "workspace:*",
     "@watchalong/db": "workspace:*",
+    "@watchalong/games": "workspace:*",
     "@watchalong/protocol": "workspace:*",
     "@watchalong/sync-engine": "workspace:*",
     "fastify": "^5.12.10",
