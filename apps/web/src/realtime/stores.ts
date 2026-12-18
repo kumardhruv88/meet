@@ -27,6 +27,8 @@ export interface RoomState {
   reactions: readonly { id: number; emoji: string; participantId: string; at: number }[];
   /** When the room's watchlist last changed (receipt time): open panels refetch on change. */
   watchlistAt: number;
+  /** Version of the room's game, bumped on every move: the game panel refetches its view. */
+  gameAt: string;
 }
 
 export type Correction = ServerPayload<'sync.correct'> & { receivedAt: number };
@@ -61,6 +63,7 @@ export function createRealtimeStores(myId: string | null = null): RealtimeStores
       lobbyPending: 0,
       reactions: [],
       watchlistAt: 0,
+      gameAt: '',
     })),
     sync: createStore<SyncState>()(() => ({
       playback: null,
@@ -167,6 +170,9 @@ export function applyServerMessage(
       return;
     case 'watchlist.changed':
       room.setState({ watchlistAt: now });
+      return;
+    case 'game.changed':
+      room.setState({ gameAt: `${message.d.gameId}:${String(message.d.version)}` });
       return;
     case 'clock.pong':
     case 'ack':

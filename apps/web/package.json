@@ -17,6 +17,7 @@
   "dependencies": {
     "@livekit/components-react": "^2.9.26",
     "@tanstack/react-virtual": "^3.15.1",
+    "@watchalong/games": "workspace:*",
     "@watchalong/protocol": "workspace:*",
     "@watchalong/realtime-client": "workspace:*",
     "@watchalong/sync-engine": "workspace:*",
