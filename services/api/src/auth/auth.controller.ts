@@ -33,6 +33,8 @@ import {
 
 export const REFRESH_COOKIE = 'wa_rt';
 const OAUTH_STATE_TTL_SECONDS = 10 * 60;
+/** Lifetime of the one-time code that hands an OAuth sign-in over to the web app. */
+const OAUTH_HANDOFF_TTL_SECONDS = 60;
 
 const MagicLinkRequest = z.object({
   email: z
@@ -41,6 +43,7 @@ const MagicLinkRequest = z.object({
     .transform((e) => e.trim().toLowerCase()),
 });
 const MagicLinkVerify = z.object({ token: z.string().min(20).max(200) });
+const OAuthExchange = z.object({ code: z.string().min(20).max(200) });
 const GuestRequest = z.object({ displayName: z.string().trim().min(1).max(50) });
 const ProviderParam = z.enum(['google', 'github']);
 
@@ -122,6 +125,13 @@ export class AuthController {
     this.clearCookie(reply);
   }
 
+  /** Which one-click sign-in providers are set up, so the app only shows those buttons. */
+  @Get('providers')
+  providers() {
+    const configured = oauthProviders(this.env);
+    return { google: configured.google !== undefined, github: configured.github !== undefined };
+  }
+
   @Get('oauth/:provider/start')
   @RateLimit(AUTH_RATE_LIMIT)
   async oauthStart(
@@ -174,21 +184,49 @@ export class AuthController {
         verifier: flow.verifier,
         redirectUri: this.callbackUrl(name),
       });
-      const { user } = await this.users.upsertFromIdentity({
+      await this.users.upsertFromIdentity({
         provider: name,
         providerSub: profile.sub,
         email: profile.email,
         displayName: profile.displayName,
         avatarUrl: profile.avatarUrl,
       });
-      const session = await this.auth.issue(user, clientInfo(req));
-      this.setCookie(reply, session);
-      // The web app then calls /refresh to obtain an access token.
-      void reply.redirect(`${this.env.APP_URL}${flow.redirect}`, 302);
+      // The session is issued by /oauth/exchange, called from the web app, so the
+      // refresh cookie lands in the app's own (partitioned) cookie jar. Setting it
+      // here, on the API's site, would hide it from the app's later requests.
+      const handoff = randomToken();
+      await this.kv.set(
+        `oauth-handoff:${handoff}`,
+        JSON.stringify({ provider: name, sub: profile.sub }),
+        OAUTH_HANDOFF_TTL_SECONDS,
+      );
+      const next = encodeURIComponent(flow.redirect);
+      void reply.redirect(`${this.env.APP_URL}/auth/oauth#code=${handoff}&next=${next}`, 302);
     } catch (error) {
       req.log.warn({ err: error, provider: name }, 'OAuth sign-in failed');
       fail();
     }
+  }
+
+  @Post('oauth/exchange')
+  @HttpCode(200)
+  @RateLimit(AUTH_RATE_LIMIT)
+  async oauthExchange(
+    @Body(new ZodValidationPipe(OAuthExchange)) body: z.output<typeof OAuthExchange>,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const stored = await this.kv.take(`oauth-handoff:${body.code}`);
+    const identity =
+      stored === null ? null : (JSON.parse(stored) as { provider: OAuthProviderName; sub: string });
+    const user =
+      identity === null ? null : await this.users.findByIdentity(identity.provider, identity.sub);
+    if (user === null) {
+      throw new ProblemException(
+        problem('UNAUTHENTICATED', { detail: 'This sign-in has expired. Try again.' }),
+      );
+    }
+    return this.respond(reply, await this.auth.issue(user, clientInfo(req)));
   }
 
   private callbackUrl(name: OAuthProviderName): string {

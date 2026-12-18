@@ -173,8 +173,27 @@ describe('OAuth (GitHub, faked provider)', () => {
     const cb = await fastify.inject({
       url: `/v1/auth/oauth/github/callback?code=c&state=${state}`,
     });
-    expect(cb.headers.location).toBe('http://localhost:7645/rooms');
-    expect(cookieOf(cb)).toBeDefined();
+    const handoff = new URL(cb.headers.location ?? '');
+    expect(handoff.origin + handoff.pathname).toBe('http://localhost:7645/auth/oauth');
+    expect(cookieOf(cb)).toBeUndefined();
+    const fragment = new URLSearchParams(handoff.hash.slice(1));
+    expect(fragment.get('next')).toBe('/rooms');
+    const code = fragment.get('code') ?? '';
+
+    const exchange = await fastify.inject({
+      method: 'POST',
+      url: '/v1/auth/oauth/exchange',
+      payload: { code },
+    });
+    expect(exchange.statusCode).toBe(200);
+    expect(exchange.json()).toMatchObject({ user: { displayName: 'Octo Cat' } });
+    expect(cookieOf(exchange)).toBeDefined();
+    const again = await fastify.inject({
+      method: 'POST',
+      url: '/v1/auth/oauth/exchange',
+      payload: { code },
+    });
+    expect(again.statusCode).toBe(401);
     await expect(
       testDb.db.user.findFirst({ where: { email: 'octo@github.com' } }),
     ).resolves.toMatchObject({
@@ -190,6 +209,10 @@ describe('OAuth (GitHub, faked provider)', () => {
   it('is unavailable when the provider is not configured', async () => {
     const fastify = await start();
     expect((await fastify.inject({ url: '/v1/auth/oauth/google/start' })).statusCode).toBe(404);
+    expect((await fastify.inject({ url: '/v1/auth/providers' })).json()).toEqual({
+      google: false,
+      github: false,
+    });
   });
 
   it.each([
