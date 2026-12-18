@@ -45,6 +45,7 @@ import { LivePanel } from '../live/live-panel';
 import { useGameLatency } from '../live/use-game-latency';
 import { useQoeReporter } from './use-qoe-reporter';
 import { E2eeActivator, EncryptionBadge, useRoomEncryption, type RoomEncryption } from './e2ee';
+import { InviteButton } from './invite-button';
 import { Stage, type ViewMode } from './stage';
 
 type Ending = 'left' | 'lost' | 'removed' | 'ended';
@@ -288,6 +289,7 @@ function CallLayout({ join, encryption }: { join: JoinedRoom; encryption: RoomEn
         <span className="hidden text-[13px] text-fg-3 sm:inline" translate="no">
           {slug}
         </span>
+        {encryption.key === null ? <InviteButton slug={slug} /> : null}
         <EncryptionBadge slug={slug} encryption={encryption} />
         <span className="ml-auto flex items-center gap-2 text-[13px] text-fg-2">
           <span className={`size-2 rounded-full ${netTone}`} aria-hidden />
