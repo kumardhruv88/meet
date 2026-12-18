@@ -1,0 +1,77 @@
+name: Desktop
+
+# Rust tests whenever the desktop app changes; installers on a desktop tag.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/desktop/**', '.github/workflows/desktop.yml']
+    tags: ['desktop-v*']
+  pull_request:
+    paths: ['apps/desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Rust tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  bundle:
+    name: Installer (${{ matrix.os }})
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || github.event_name == 'workflow_dispatch'
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: pnpm install --frozen-lockfile --filter @watchalong/desktop
+      - run: pnpm --filter @watchalong/desktop app:build
+      # Smoke test: the installer exists and is not empty.
+      - name: Check bundle
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(apps/desktop/src-tauri/target/release/bundle/*/*.{msi,exe,dmg})
+          test ${#files[@]} -gt 0
+          ls -la "${files[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watchalong-desktop-${{ matrix.os }}
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
