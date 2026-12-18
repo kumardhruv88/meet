@@ -244,6 +244,18 @@ export class CatalogService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  /** Popular titles in one original language (taste onboarding). */
+  byLanguage(language: string, type: 'movie' | 'tv' = 'movie'): Promise<TitleSummary[]> {
+    this.requireTmdb();
+    return this.upstream(() =>
+      this.tmdb.discover(type, {
+        with_original_language: language,
+        sort_by: 'popularity.desc',
+        'vote_count.gte': '50',
+      }),
+    );
+  }
+
   /** "Pick for tonight": three well-rated titles for a mood, different each time. */
   async pick(
     mood: Mood,

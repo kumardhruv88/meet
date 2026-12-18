@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createTestApp } from '../test/app.js';
 import { actAs } from '../test/session.js';
 import { MATRIX } from '../test/tmdb-fixtures.js';
+import { blend, tasteOf } from './recs.service.js';
 
 let testDb: TestDb;
 let app: NestFastifyApplication;
@@ -33,8 +34,16 @@ const REVOLUTIONS = movie(
   'The war against the machines and the simulation ends',
 );
 
+const STARSHIP = movie(
+  700,
+  'Starship Odyssey',
+  'A crew of explorers crosses the galaxy to save a dying star',
+);
+
 const fetchFn = vi.fn((url: string | URL | Request) => {
   const href = url instanceof Request ? url.url : url.toString();
+  if (href.includes('/discover/movie'))
+    return Promise.resolve(Response.json({ results: [STARSHIP] }));
   if (href.includes('/movie/603/recommendations'))
     return Promise.resolve(Response.json({ results: [RELOADED, MATRIX] }));
   if (href.includes('/movie/603?')) return Promise.resolve(Response.json(MATRIX));
@@ -102,6 +111,55 @@ describe('recommendations', () => {
     expect((await me.call('DELETE', '/v1/feedback')).json()).toEqual({ removed: 0 });
     const bad = await me.call('PUT', '/v1/feedback', { titleKey: 'movie-603', signal: 'meh' });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('seeds a new user from onboarding picks', async () => {
+    const me = await actAs(app, testDb.db, 'newbie');
+    expect((await me.call('GET', '/v1/me/taste')).json()).toEqual({
+      genres: [],
+      languages: [],
+      platforms: [],
+    });
+    const saved = await me.call('PUT', '/v1/me/taste', {
+      genres: ['scifi', 'scifi', 'drama'],
+      languages: ['hi'],
+      platforms: ['netflix'],
+    });
+    expect(saved.json()).toEqual({
+      genres: ['scifi', 'drama'],
+      languages: ['hi'],
+      platforms: ['netflix'],
+    });
+    expect((await me.call('GET', '/v1/me/taste')).json<{ genres: string[] }>().genres).toEqual([
+      'scifi',
+      'drama',
+    ]);
+    const recs = (await me.call('GET', '/v1/discover/for-you?region=in')).json<{
+      results: Rec[];
+    }>();
+    expect(recs.results[0]?.key).toBe('movie-700');
+    const bad = await me.call('PUT', '/v1/me/taste', {
+      genres: ['opera'],
+      languages: [],
+      platforms: [],
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it('blends activity with the onboarding seed and reads stored settings safely', () => {
+    expect(blend(null, null)).toBeNull();
+    expect(blend([1, 0], null)).toEqual([1, 0]);
+    expect(blend(null, [0, 1])).toEqual([0, 1]);
+    const mixed = blend([1, 0], [0, 1]) ?? [];
+    expect(mixed[0]).toBeGreaterThan(mixed[1] ?? 1);
+    expect(tasteOf(null, [])).toEqual({ genres: [], languages: [], platforms: [] });
+    expect(
+      tasteOf({ taste: { genres: ['scifi', 'opera', 3], languages: 'hi' } }, ['prime']),
+    ).toEqual({
+      genres: ['scifi'],
+      languages: [],
+      platforms: ['prime'],
+    });
   });
 
   it('recommends for a room, to members only', async () => {

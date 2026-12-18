@@ -2,12 +2,13 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Env } from '@watchalong/config';
 import { TasteRepository, type Db, type FeedbackSignal, type TasteSignal } from '@watchalong/db';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { GENRE_KEYS, type Genre } from '../catalog/discover.js';
 import type { TitleSummary } from '../catalog/tmdb.js';
 import { fail } from '../common/http.js';
 import type { KeyValueStore } from '../kv.js';
 import type { RoomBus } from '../realtime/room-bus.js';
 import { BUS, DB, ENV, KV } from '../tokens.js';
-import { hashEmbedder, miniLmEmbedder, type Embedder } from './embedder.js';
+import { hashEmbedder, miniLmEmbedder, normalize, type Embedder } from './embedder.js';
 import {
   embeddingText,
   leastMisery,
@@ -21,6 +22,29 @@ import {
 } from './rank.js';
 
 export type Recommendation = TitleSummary & { reason: Reason };
+
+/** What a user told us at onboarding (docs/19 §3.6). */
+export interface TasteProfile {
+  genres: Genre[];
+  languages: string[];
+  platforms: string[];
+}
+
+/** Seed titles per chosen genre or language. */
+const SEED_PER_PICK = 8;
+/** How much the onboarding seed counts next to real activity. */
+const SEED_WEIGHT = 0.5;
+
+export function tasteOf(settings: unknown, platforms: string[]): TasteProfile {
+  const taste = (settings as { taste?: { genres?: unknown; languages?: unknown } } | null)?.taste;
+  const list = (v: unknown) =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  return {
+    genres: list(taste?.genres).filter((g): g is Genre => (GENRE_KEYS as string[]).includes(g)),
+    languages: list(taste?.languages),
+    platforms,
+  };
+}
 
 /** A row is cached briefly; any feedback clears it. */
 const CACHE_SECONDS = 10 * 60;
@@ -72,9 +96,16 @@ export class RecsService {
     if (cached !== null) return JSON.parse(cached) as Recommendation[];
 
     const signals = await this.taste.signalsOf(userId);
+    const profile = await this.profile(userId);
     const pool = await this.candidates([signals], region);
+    const seedIds = await this.seed(profile, pool);
     const vectors = await this.vectors(signals, pool);
-    const taste = tasteVector(signals, vectors, now);
+    const taste = blend(
+      tasteVector(signals, vectors, now),
+      meanVector(
+        seedIds.map((id) => vectors.get(id)).filter((v): v is number[] => v !== undefined),
+      ),
+    );
     const friends = await this.taste.friendsTitles(userId);
     const result = this.rank(pool, vectors, taste, friends, now);
     await this.kv.set(cacheKey, JSON.stringify(result), CACHE_SECONDS);
@@ -100,6 +131,33 @@ export class RecsService {
       .filter((v): v is number[] => v !== null);
     const group = meanVector(tastes);
     return this.rank(pool, vectors, group, new Map(), now, tastes).slice(0, 10);
+  }
+
+  async profile(userId: string): Promise<TasteProfile> {
+    const user = await this.db.user.findUnique({
+      where: { id: userId },
+      select: { settings: true, platforms: true },
+    });
+    if (user === null) fail('NOT_FOUND', 'User not found.');
+    return tasteOf(user.settings, user.platforms);
+  }
+
+  /** Saves onboarding picks, keeping the user's other settings. */
+  async setProfile(userId: string, profile: TasteProfile): Promise<TasteProfile> {
+    const user = await this.db.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { settings: true },
+    });
+    const settings = (user.settings ?? {}) as Record<string, unknown>;
+    await this.db.user.update({
+      where: { id: userId },
+      data: {
+        platforms: profile.platforms,
+        settings: { ...settings, taste: { genres: profile.genres, languages: profile.languages } },
+      },
+    });
+    await this.forget(userId);
+    return profile;
   }
 
   async feedback(
@@ -134,6 +192,30 @@ export class RecsService {
   /** Moves the user to a new cache generation, so stale rows are never read again. */
   private async forget(userId: string): Promise<void> {
     await this.kv.increment(`recs:gen:${userId}`, 30 * 24 * 60 * 60);
+  }
+
+  /**
+   * Cold start: popular titles in the chosen genres and languages join the
+   * pool, and their centroid seeds the taste vector. Returns their ids.
+   */
+  private async seed(profile: TasteProfile, pool: Pool): Promise<string[]> {
+    if (!this.catalog.enabled || (profile.genres.length === 0 && profile.languages.length === 0))
+      return [];
+    const lists = await Promise.allSettled([
+      ...profile.genres.slice(0, 4).map((g) => this.catalog.browse('movie', g, 'popular', 1)),
+      ...profile.languages.slice(0, 3).map((l) => this.catalog.byLanguage(l)),
+    ]);
+    const ids: string[] = [];
+    for (const r of lists) {
+      if (r.status !== 'fulfilled') continue;
+      for (const s of r.value.slice(0, SEED_PER_PICK)) {
+        const id = toExternal(s.key);
+        ids.push(id);
+        if (!pool.has(id) && pool.size < MAX_CANDIDATES + 40)
+          pool.set(id, { summary: s, because: null });
+      }
+    }
+    return ids;
   }
 
   /** "More like" the strongest recent likes, plus trending and acclaimed titles. */
@@ -255,4 +337,11 @@ export class RecsService {
     const scored = candidates.map((c) => score(c, taste, now)).sort((a, b) => b.score - a.score);
     return mmr(scored, ROW_SIZE).map((s) => ({ ...s.item.summary, reason: s.reason }));
   }
+}
+
+/** Activity taste plus a lighter onboarding seed; either may be missing. */
+export function blend(activity: number[] | null, seed: number[] | null): number[] | null {
+  if (seed === null) return activity;
+  if (activity === null) return seed;
+  return normalize(activity.map((x, i) => x + SEED_WEIGHT * (seed[i] ?? 0)));
 }

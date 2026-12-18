@@ -15,6 +15,7 @@ import type { AccessClaims } from '../auth/access-tokens.js';
 import { AuthGuard, CurrentUser } from '../auth/guards.js';
 import { RateLimit } from '../common/rate-limit.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { GENRE_KEYS } from '../catalog/discover.js';
 import { RecsService } from './recs.service.js';
 
 const TitleKey = z.string().regex(/^(movie|tv)-\d{1,10}$/);
@@ -30,6 +31,11 @@ const FeedbackBody = z.object({
   on: z.boolean().default(true),
 });
 const FeedbackQuery = z.object({ title: TitleKey });
+const TasteBody = z.object({
+  genres: z.array(z.enum(GENRE_KEYS)).max(12),
+  languages: z.array(z.string().regex(/^[a-z]{2}$/)).max(8),
+  platforms: z.array(z.string().regex(/^[a-z0-9_]{2,24}$/)).max(20),
+});
 
 /** Recommendations and feedback (docs/19 §3, §5). */
 @Controller('v1')
@@ -71,6 +77,25 @@ export class RecsController {
     @Body(new ZodValidationPipe(FeedbackBody)) body: z.infer<typeof FeedbackBody>,
   ) {
     return { signals: await this.recs.feedback(user.sub, body.titleKey, body.signal, body.on) };
+  }
+
+  /** Onboarding picks: genres, original languages and streaming services. */
+  @Get('me/taste')
+  taste(@CurrentUser() user: AccessClaims) {
+    return this.recs.profile(user.sub);
+  }
+
+  @Put('me/taste')
+  @RateLimit({ scope: 'recs.taste', limit: 30, windowSeconds: 3600, by: 'user' })
+  setTaste(
+    @CurrentUser() user: AccessClaims,
+    @Body(new ZodValidationPipe(TasteBody)) body: z.infer<typeof TasteBody>,
+  ) {
+    return this.recs.setProfile(user.sub, {
+      genres: [...new Set(body.genres)],
+      languages: [...new Set(body.languages)],
+      platforms: [...new Set(body.platforms)],
+    });
   }
 
   /** Reset my taste profile. */
