@@ -151,13 +151,16 @@ export class ChatService implements OnModuleInit, OnModuleDestroy {
   }
 
   async send(actor: ChatActor, d: ClientPayload<'chat.send'>, now = new Date()): Promise<void> {
-    const member = await this.member(actor);
-    const room = await this.room(actor.roomId);
+    // Independent lookups, in parallel: chat latency is mostly database round trips.
     // A retry of a stored message skips the rules: it was allowed the first time.
-    const retry = await this.db.message.findUnique({
-      where: { roomId_clientId: { roomId: actor.roomId, clientId: d.clientId } },
-      select: { authorId: true },
-    });
+    const [member, room, retry] = await Promise.all([
+      this.member(actor),
+      this.room(actor.roomId),
+      this.db.message.findUnique({
+        where: { roomId_clientId: { roomId: actor.roomId, clientId: d.clientId } },
+        select: { authorId: true },
+      }),
+    ]);
     // Client ids are random per message; someone else's id is never a retry.
     if (retry !== null && retry.authorId !== actor.userId)
       fail('CONFLICT', 'That message id is already taken.');
