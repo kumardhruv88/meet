@@ -3,7 +3,7 @@
 import { useLocalParticipant } from '@livekit/components-react';
 import { streamingServiceIn } from '@watchalong/protocol';
 import { Track, type LocalVideoTrack } from 'livekit-client';
-import { Gamepad2, Loader2, Plus, Radio, ShieldAlert, Trash2, X } from 'lucide-react';
+import { Clapperboard, Gamepad2, Loader2, Plus, Radio, ShieldAlert, Trash2, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { ApiError } from '../../lib/api';
@@ -22,6 +22,8 @@ import { useSession } from '../../lib/session';
 import { useResource } from '../../lib/use-resource';
 import { useRoomState } from '../../realtime/provider';
 import { useSenderHealth } from './use-sender-health';
+import { StudioSection } from '../studio/studio-section';
+import { useStudio } from '../studio/use-studio';
 
 const STATE_STYLE: Record<string, string> = {
   starting: 'bg-amber-400/15 text-amber-300',
@@ -158,7 +160,14 @@ export function LivePanel({ slug, onClose }: { slug: string; onClose: () => void
     ? (localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track as
         LocalVideoTrack | undefined)
     : undefined;
-  const label = track?.mediaStreamTrack.label ?? null;
+  const ts = useTranslations('studio');
+  const studio = useStudio({
+    starting: ts('card_starting'),
+    brb: ts('card_brb'),
+    name: state.status === 'signedIn' ? state.user.displayName : '',
+  });
+  // The studio publishes a canvas, so the content rule looks at what it captured.
+  const label = studio.sourceLabel ?? track?.mediaStreamTrack.label ?? null;
   const blocked = streamingServiceIn(label);
   const health = useSenderHealth(track);
   const live = status.data?.live ?? null;
@@ -280,6 +289,24 @@ export function LivePanel({ slug, onClose }: { slug: string; onClose: () => void
                 <span className="block text-[12px] text-fg-3">{t('shareGameHint')}</span>
               </span>
             </button>
+          ) : null}
+          {track === undefined ? (
+            <button
+              type="button"
+              disabled={busy || someoneElse}
+              onClick={() => {
+                run(() => studio.start());
+              }}
+              className="flex w-full items-center gap-3 rounded-[12px] border border-white/10 bg-white/5 p-3 text-left hover:bg-white/10 disabled:opacity-50"
+            >
+              <span className="grid size-10 place-items-center rounded-[10px] bg-red-500/20 text-red-300">
+                <Clapperboard aria-hidden className="size-5" />
+              </span>
+              <span>
+                <span className="block text-[14px] font-medium">{ts('open')}</span>
+                <span className="block text-[12px] text-fg-3">{ts('openHint')}</span>
+              </span>
+            </button>
           ) : (
             <div className="rounded-[12px] bg-white/5 p-3 text-[12px]">
               <p className="truncate text-fg-2" title={label ?? ''}>
@@ -324,6 +351,8 @@ export function LivePanel({ slug, onClose }: { slug: string; onClose: () => void
             </p>
           )}
         </section>
+
+        {studio.active ? <StudioSection studio={studio} /> : null}
 
         <section className="space-y-2">
           <div className="flex items-center justify-between">
