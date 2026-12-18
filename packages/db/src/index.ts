@@ -22,7 +22,15 @@ export { WatchlistsRepository } from './repositories/watchlists.js';
 export { TasteRepository } from './repositories/taste.js';
 export type { FeedbackSignal, StoredEmbedding, TasteSignal } from './repositories/taste.js';
 export { PartiesRepository, REMINDER_LEAD_MS } from './repositories/parties.js';
-export type { NewParty, PartyRecord, ReminderKind, RsvpStatus } from './repositories/parties.js';
+export type {
+  NewParty,
+  PartyRecord,
+  Recipient,
+  ReminderKind,
+  RsvpStatus,
+} from './repositories/parties.js';
+export { MAX_PUSH_PER_USER, PushRepository } from './repositories/push.js';
+export type { PushTarget } from './repositories/push.js';
 export type {
   ItemProgress,
   ItemRecord,

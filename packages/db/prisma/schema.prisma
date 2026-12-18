@@ -95,6 +95,7 @@ model User {
   titleFeedback    TitleFeedback[]
   hostedParties    WatchParty[]
   partyRsvps       PartyRsvp[]
+  pushSubscriptions PushSubscription[]
 
   @@index([isGuest, createdAt])
   @@map("users")
@@ -575,4 +576,19 @@ model PartyRsvp {
   @@id([partyId, userId])
   @@index([userId])
   @@map("party_rsvps")
+}
+
+/// A browser's Web Push endpoint for reminders (docs/07 §7).
+model PushSubscription {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }

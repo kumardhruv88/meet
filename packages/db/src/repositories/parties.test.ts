@@ -74,7 +74,9 @@ describe('PartiesRepository', () => {
     // Made just now: no day-before reminder, but the 15-minute one is due.
     expect(await parties.dueReminders('day', now)).toHaveLength(0);
     const due = await parties.dueReminders('soon', now);
-    expect(due[0]?.recipients).toEqual([{ email: 'a@x.test', displayName: 'Asha' }]);
+    expect(due[0]?.recipients).toEqual([
+      { userId: asha.id, email: 'a@x.test', displayName: 'Asha' },
+    ]);
     expect(await parties.markReminded(party.id, 'soon', now)).toBe(true);
     expect(await parties.markReminded(party.id, 'soon', now)).toBe(false);
     expect(await parties.dueReminders('soon', now)).toHaveLength(0);

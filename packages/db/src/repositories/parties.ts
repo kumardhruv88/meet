@@ -22,6 +22,13 @@ export interface NewParty {
 
 export type ReminderKind = 'day' | 'soon';
 
+/** Someone to remind: by email when they have one, and by push on their browsers. */
+export interface Recipient {
+  userId: string;
+  email: string | null;
+  displayName: string;
+}
+
 /** Reminder windows: a day before, and 15 minutes before (docs/07 §7). */
 export const REMINDER_LEAD_MS: Record<ReminderKind, number> = {
   day: 24 * 60 * 60 * 1000,
@@ -120,12 +127,12 @@ export class PartiesRepository {
 
   /**
    * Parties whose `kind` reminder is due (start within the lead time, not yet
-   * sent, not started), with the emails of people going or maybe going.
+   * sent, not started), with the people going or maybe going.
    */
   async dueReminders(
     kind: ReminderKind,
     now = new Date(),
-  ): Promise<(PartyRecord & { recipients: { email: string; displayName: string }[] })[]> {
+  ): Promise<(PartyRecord & { recipients: Recipient[] })[]> {
     const field = kind === 'day' ? 'remindedDayAt' : 'remindedSoonAt';
     const rows = await this.db.watchParty.findMany({
       where: {
@@ -140,7 +147,7 @@ export class PartiesRepository {
     });
     const ids = rows.flatMap((p) => p.rsvps.filter((r) => r.status !== 'no').map((r) => r.userId));
     const users = await this.db.user.findMany({
-      where: { id: { in: ids }, email: { not: null } },
+      where: { id: { in: ids } },
       select: { id: true, email: true, displayName: true },
     });
     const byId = new Map(users.map((u) => [u.id, u]));
@@ -148,9 +155,9 @@ export class PartiesRepository {
       ...p,
       recipients: p.rsvps.flatMap((r) => {
         const u = byId.get(r.userId);
-        return r.status === 'no' || u?.email === undefined || u.email === null
+        return r.status === 'no' || u === undefined
           ? []
-          : [{ email: u.email, displayName: u.displayName }];
+          : [{ userId: u.id, email: u.email, displayName: u.displayName }];
       }),
     }));
   }
