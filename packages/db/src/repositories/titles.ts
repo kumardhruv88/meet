@@ -147,13 +147,14 @@ export class TitlesRepository {
    */
   async applyImdbRatings(rows: readonly ImdbRatingRow[], now = new Date()): Promise<number> {
     if (rows.length === 0) return 0;
-    const ids = rows.map((r) => r.imdbId);
-    const values = rows.map((r) => r.rating);
-    const votes = rows.map((r) => r.votes);
+    // One JSON parameter: array parameters bind differently across drivers (pg vs PGlite).
+    const batch = JSON.stringify(
+      rows.map((r) => ({ imdb_id: r.imdbId, rating: r.rating, votes: r.votes })),
+    );
     return this.db.$executeRaw`
       INSERT INTO title_ratings (title_id, imdb_rating, imdb_votes, imdb_updated_at, updated_at)
       SELECT t.id, v.rating, v.votes, ${now}, ${now}
-      FROM unnest(${ids}::text[], ${values}::numeric[], ${votes}::int[]) AS v(imdb_id, rating, votes)
+      FROM jsonb_to_recordset(${batch}::jsonb) AS v(imdb_id text, rating numeric, votes int)
       JOIN titles t ON t.imdb_id = v.imdb_id
       ON CONFLICT (title_id) DO UPDATE
         SET imdb_rating = EXCLUDED.imdb_rating,
