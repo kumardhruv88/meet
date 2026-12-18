@@ -70,13 +70,22 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build the API image
         run: docker build -f services/api/Dockerfile -t watchalong-api:ci .
-      - name: Trivy (fail on high or critical fixable vulnerabilities)
+      - name: Trivy scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: watchalong-api:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: '1'
+          format: table
+          output: trivy.txt
+          exit-code: '0'
+      - name: No fixable high or critical vulnerabilities
+        run: |
+          cat trivy.txt
+          if grep -qE '│ (HIGH|CRITICAL) ' trivy.txt; then
+            echo "::error title=Trivy::$(grep -E '│ (HIGH|CRITICAL) ' trivy.txt | head -n 20 | tr -s ' ' | tr '\n' ' ' | cut -c1-3500)"
+            exit 1
+          fi
       - name: Run the image like production
         run: |
           openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem
