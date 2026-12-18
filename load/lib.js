@@ -41,7 +41,7 @@ export function makeRooms(userCount) {
       'POST',
       '/v1/rooms',
       TOKENS[start],
-      { name: `Load ${start / ROOM_SIZE}` },
+      { name: `Load ${start / ROOM_SIZE}`, settings: { maxParticipants: 50 } },
       'POST /v1/rooms',
     );
     if (created.status !== 201) throw new Error(`room create ${created.status}: ${created.body}`);
