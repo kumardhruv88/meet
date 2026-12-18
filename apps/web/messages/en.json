@@ -660,6 +660,9 @@
     "confirmCancel": "Cancel “{name}”? Everyone will see it’s off.",
     "dashboardEmpty": "Nothing scheduled yet.",
     "planOne": "Plan a watch party",
-    "seeAll": "See all parties"
+    "seeAll": "See all parties",
+    "pushOn": "Reminders on",
+    "pushOff": "Remind me on this device",
+    "pushDenied": "Notifications are blocked for this site in your browser settings."
   }
 }

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { Party } from '../../lib/parties';
 import { useResource } from '../../lib/use-resource';
 import { PartyCard } from './party-card';
+import { PushToggle } from './push-toggle';
 import { ScheduleDialog } from './schedule-dialog';
 
 /** `/parties`: everything coming up in the user's rooms, grouped by when. */
@@ -35,16 +36,19 @@ export function PartiesView() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{t('title')}</h1>
           <p className="mt-2 max-w-lg text-fg-2">{t('lead')}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setScheduling(true);
-          }}
-          className="flex h-11 items-center gap-2 rounded-[12px] bg-accent-solid px-5 text-sm font-semibold text-white shadow-[0_12px_32px_rgb(224_40_63/0.35)] hover:bg-accent-solid-hover"
-        >
-          <CalendarPlus aria-hidden className="size-4" />
-          {t('schedule')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <PushToggle />
+          <button
+            type="button"
+            onClick={() => {
+              setScheduling(true);
+            }}
+            className="flex h-11 items-center gap-2 rounded-[12px] bg-accent-solid px-5 text-sm font-semibold text-white shadow-[0_12px_32px_rgb(224_40_63/0.35)] hover:bg-accent-solid-hover"
+          >
+            <CalendarPlus aria-hidden className="size-4" />
+            {t('schedule')}
+          </button>
+        </div>
       </div>
 
       {parties.status === 'loading' ? (
