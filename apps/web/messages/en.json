@@ -562,7 +562,19 @@
     "like": "I like this",
     "dislike": "Not for me",
     "notInterested": "Hide from recommendations",
-    "planParty": "Plan a party"
+    "planParty": "Plan a party",
+    "tasteEyebrow": "Make it yours",
+    "tasteTitle": "What do you love watching?",
+    "tasteBody": "Pick a few genres, languages and the services you have. Your “For you” row starts from here and keeps learning from what you save, watch and rate.",
+    "tasteGenres": "Genres",
+    "tasteLanguages": "Languages",
+    "tastePlatforms": "Your streaming services",
+    "tasteSave": "Show my picks",
+    "tastePickOne": "Pick at least one genre",
+    "tastePicked": "{count, plural, one {# genre} other {# genres}} picked",
+    "tasteLater": "Maybe later",
+    "tasteStart": "Personalize",
+    "tasteEdit": "Tune picks"
   },
   "lists": {
     "eyebrow": "Watchlists",

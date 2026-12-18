@@ -10,6 +10,7 @@ import { useResource } from '../../lib/use-resource';
 import { useSession } from '../../lib/session';
 import { SaveButton } from '../watchlist/save-button';
 import { Grid, useCatalog } from './catalog-grid';
+import { TasteCard, type TasteProfile } from './taste-card';
 import { TitleCard, TitleCardSkeleton } from './title-card';
 
 const MOODS = ['laugh', 'thrill', 'feel', 'wonder', 'action', 'scare', 'family', 'learn'] as const;
@@ -168,7 +169,7 @@ export function DiscoverView() {
               <RowSkeleton />
             ) : (
               <>
-                <ForYou region={region} />
+                <Personal region={region} />
                 {home.data.rows.map((row) => (
                   <Shelf key={row.id} title={t(`row_${row.id}`)} items={row.results} />
                 ))}
@@ -522,10 +523,69 @@ function PickCard({ title }: { title: TitleSummary }) {
   );
 }
 
-/** Personal picks with a "why" line under each (hidden until there's something to show). */
-function ForYou({ region }: { region: string }) {
+const TASTE_DISMISSED = 'wa:taste-dismissed';
+
+/** The taste card for new users (or when editing), then the "For you" row. */
+function Personal({ region }: { region: string }) {
   const t = useTranslations('catalog');
-  const recs = useResource<{ results: Recommended[] }>(`/v1/discover/for-you?region=${region}`);
+  const taste = useResource<TasteProfile>('/v1/me/taste');
+  const [version, setVersion] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [dismissed, setDismissed] = useState(
+    () => typeof window !== 'undefined' && window.localStorage.getItem(TASTE_DISMISSED) === '1',
+  );
+  const empty = taste.status === 'ready' && taste.data.genres.length === 0;
+  const showCard = taste.status === 'ready' && (editing || (empty && !dismissed));
+  return (
+    <>
+      {showCard ? (
+        <TasteCard
+          initial={taste.data}
+          onSaved={() => {
+            setEditing(false);
+            taste.reload();
+            setVersion((v) => v + 1);
+          }}
+          onDismiss={() => {
+            setEditing(false);
+            setDismissed(true);
+            window.localStorage.setItem(TASTE_DISMISSED, '1');
+          }}
+        />
+      ) : null}
+      <ForYou
+        region={region}
+        version={version}
+        onTune={
+          showCard
+            ? undefined
+            : () => {
+                setEditing(true);
+              }
+        }
+        tuneLabel={empty ? t('tasteStart') : t('tasteEdit')}
+      />
+    </>
+  );
+}
+
+/** Personal picks with a "why" line under each (hidden until there's something to show). */
+function ForYou({
+  region,
+  version,
+  onTune,
+  tuneLabel,
+}: {
+  region: string;
+  version: number;
+  onTune: (() => void) | undefined;
+  tuneLabel: string;
+}) {
+  const t = useTranslations('catalog');
+  const recs = useResource<{ results: Recommended[] }>(
+    `/v1/discover/for-you?region=${region}`,
+    version,
+  );
   const items = recs.data?.results ?? [];
   if (items.length === 0) return null;
   const why = (r: Reason): string => {
@@ -545,6 +605,18 @@ function ForYou({ region }: { region: string }) {
       title={t('row_for_you')}
       items={items}
       caption={(item) => why((item as Recommended).reason)}
+      action={
+        onTune === undefined ? undefined : (
+          <button
+            type="button"
+            onClick={onTune}
+            className="mr-1 flex h-8 items-center gap-1.5 rounded-full border border-white/12 px-3 text-[12px] text-fg-2 transition-colors hover:bg-white/10 hover:text-fg-1"
+          >
+            <Sparkles aria-hidden className="size-3.5 text-accent" />
+            {tuneLabel}
+          </button>
+        )
+      }
     />
   );
 }
@@ -554,10 +626,12 @@ function Shelf({
   title,
   items,
   caption,
+  action,
 }: {
   title: string;
   items: TitleSummary[];
   caption?: (item: TitleSummary) => string;
+  action?: React.ReactNode;
 }) {
   const t = useTranslations('catalog');
   const track = useRef<HTMLUListElement>(null);
@@ -569,27 +643,30 @@ function Shelf({
     <section className="group/shelf mt-10" aria-label={title}>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-        <div className="hidden gap-1 sm:flex">
-          <button
-            type="button"
-            aria-label={t('previous')}
-            onClick={() => {
-              scroll(-1);
-            }}
-            className="grid size-8 place-items-center rounded-full text-fg-3 transition-colors hover:bg-white/10 hover:text-fg-1"
-          >
-            <ChevronLeft aria-hidden className="size-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={t('next')}
-            onClick={() => {
-              scroll(1);
-            }}
-            className="grid size-8 place-items-center rounded-full text-fg-3 transition-colors hover:bg-white/10 hover:text-fg-1"
-          >
-            <ChevronRight aria-hidden className="size-4" />
-          </button>
+        <div className="flex items-center gap-1">
+          {action}
+          <div className="hidden gap-1 sm:flex">
+            <button
+              type="button"
+              aria-label={t('previous')}
+              onClick={() => {
+                scroll(-1);
+              }}
+              className="grid size-8 place-items-center rounded-full text-fg-3 transition-colors hover:bg-white/10 hover:text-fg-1"
+            >
+              <ChevronLeft aria-hidden className="size-4" />
+            </button>
+            <button
+              type="button"
+              aria-label={t('next')}
+              onClick={() => {
+                scroll(1);
+              }}
+              className="grid size-8 place-items-center rounded-full text-fg-3 transition-colors hover:bg-white/10 hover:text-fg-1"
+            >
+              <ChevronRight aria-hidden className="size-4" />
+            </button>
+          </div>
         </div>
       </div>
       <ul
