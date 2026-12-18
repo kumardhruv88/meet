@@ -120,7 +120,9 @@
   },
   "footer": {
     "tagline": "साथ देखने के लिए बनाया गया।",
-    "rights": "© {year} WatchAlong"
+    "rights": "© {year} WatchAlong",
+    "privacy": "गोपनीयता",
+    "terms": "शर्तें"
   },
   "notFound": {
     "title": "यह पेज यहाँ नहीं है",

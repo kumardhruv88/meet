@@ -46,7 +46,15 @@ export async function SiteFooter() {
     <footer className="mx-auto flex w-full max-w-6xl flex-col gap-2 border-t border-white/[0.06] px-5 py-8 text-sm text-fg-3 sm:flex-row sm:items-center sm:justify-between sm:px-8">
       <Wordmark />
       <p>{t('tagline')}</p>
-      <p>{t('rights', { year: new Date().getFullYear() })}</p>
+      <nav className="flex items-center gap-4">
+        <Link href="/privacy" className="hover:text-fg-1">
+          {t('privacy')}
+        </Link>
+        <Link href="/terms" className="hover:text-fg-1">
+          {t('terms')}
+        </Link>
+        <span>{t('rights', { year: new Date().getFullYear() })}</span>
+      </nav>
     </footer>
   );
 }

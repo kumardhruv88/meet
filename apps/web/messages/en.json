@@ -120,7 +120,9 @@
   },
   "footer": {
     "tagline": "Made for watching together.",
-    "rights": "© {year} WatchAlong"
+    "rights": "© {year} WatchAlong",
+    "privacy": "Privacy",
+    "terms": "Terms"
   },
   "notFound": {
     "title": "This page isn't here",
