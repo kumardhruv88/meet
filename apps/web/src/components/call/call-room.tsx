@@ -43,6 +43,7 @@ import { RoomListPanel } from './room-list-panel';
 import { GamePanel } from '../games/game-panel';
 import { LivePanel } from '../live/live-panel';
 import { useGameLatency } from '../live/use-game-latency';
+import { useQoeReporter } from './use-qoe-reporter';
 import { Stage, type ViewMode } from './stage';
 
 type Ending = 'left' | 'lost' | 'removed' | 'ended';
@@ -184,6 +185,7 @@ function CallLayout({ join }: { join: JoinedRoom }) {
   const gameOpen = panel === 'game';
   const liveOpen = panel === 'live';
   useGameLatency();
+  useQoeReporter();
   const unread = useChatState((s) => s.unread);
   const [lobby, setLobby] = useState<PublicUser[]>([]);
   const [locked, setLocked] = useState(join.room.locked);
