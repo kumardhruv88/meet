@@ -206,3 +206,133 @@ label {
       box-shadow 0.3s;
   }
 }
+
+/*
+ * Landing: cards tilt up out of the page one after another, and the small
+ * illustrations inside start once their card is shown. Static by default, so
+ * no-JS and reduced-motion visitors see the finished state.
+ */
+.wa-art-progress {
+  width: 62%;
+}
+.wa-art-head {
+  left: calc(62% - 5px);
+}
+.wa-art-countdown {
+  width: 35%;
+}
+.wa-picker-switch {
+  background: #ff4545;
+}
+.wa-picker-switch > span {
+  transform: translateX(16px);
+}
+.wa-timeline {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .wa-reveal.wa-tilt {
+    opacity: 0;
+    transform: perspective(900px) translate3d(0, 48px, 0) rotateX(14deg) scale(0.96);
+    filter: blur(6px);
+    transition:
+      opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) var(--wa-delay, 0ms),
+      transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) var(--wa-delay, 0ms),
+      filter 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) var(--wa-delay, 0ms),
+      border-color 0.3s,
+      box-shadow 0.3s;
+  }
+  .wa-reveal.wa-tilt[data-shown] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+
+  .wa-reveal:not([data-shown]) .wa-art-progress {
+    width: 0;
+  }
+  .wa-reveal:not([data-shown]) .wa-art-head {
+    left: -5px;
+  }
+  .wa-art-progress,
+  .wa-art-head {
+    transition:
+      width 1.6s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--wa-delay, 0ms) + 400ms),
+      left 1.6s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--wa-delay, 0ms) + 400ms);
+  }
+  .wa-reveal[data-shown] .wa-art-spin {
+    animation: wa-art-spin 2.4s linear infinite;
+  }
+  .wa-reveal[data-shown] .wa-art-bob {
+    animation: wa-art-bob 2s ease-in-out infinite;
+  }
+  .wa-reveal[data-shown] .wa-art-countdown {
+    animation: wa-art-countdown 2.4s ease-in-out infinite;
+  }
+  .wa-art-draw {
+    stroke-dasharray: 130;
+    stroke-dashoffset: 130;
+  }
+  .wa-reveal[data-shown] .wa-art-draw {
+    animation: wa-art-draw 2.8s ease-in-out infinite;
+  }
+
+  .wa-reveal:not([data-shown]) .wa-picker-switch {
+    background: rgb(255 255 255 / 0.15);
+  }
+  .wa-reveal:not([data-shown]) .wa-picker-switch > span {
+    transform: none;
+  }
+  .wa-picker-switch,
+  .wa-picker-switch > span {
+    transition:
+      background 0.4s ease 1.1s,
+      transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) 1.1s;
+  }
+  .wa-reveal[data-shown] .wa-picker-row {
+    animation: wa-picker-select 0.6s ease-out 0.5s both;
+  }
+
+  .wa-reveal:not([data-shown]) .wa-timeline {
+    transform: scaleX(0);
+  }
+  .wa-timeline {
+    transition: transform 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s;
+  }
+}
+@keyframes wa-art-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes wa-art-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes wa-art-countdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0;
+  }
+}
+@keyframes wa-art-draw {
+  0% {
+    stroke-dashoffset: 130;
+  }
+  60%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes wa-picker-select {
+  from {
+    box-shadow: inset 0 0 0 1px rgb(255 69 69 / 0);
+  }
+  to {
+    box-shadow: inset 0 0 0 1px rgb(255 69 69 / 0.6);
+  }
+}

@@ -10,10 +10,13 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 export function Reveal({
   as: Tag = 'div',
   index = 0,
+  variant = 'rise',
   className = '',
   children,
 }: {
   as?: 'div' | 'li';
+  /** `tilt` lifts the item out of the page in 3D; `rise` is a plain fade-up. */
+  variant?: 'rise' | 'tilt';
   /** Position in a group: staggers items that enter the viewport together. */
   index?: number;
   className?: string;
@@ -39,9 +42,13 @@ export function Reveal({
     };
   }, []);
 
-  const style = { '--wa-delay': `${String(index * 110)}ms` } as CSSProperties;
+  const style = { '--wa-delay': `${String(index * 120)}ms` } as CSSProperties;
   return (
-    <Tag ref={ref} className={`wa-reveal ${className}`} style={style}>
+    <Tag
+      ref={ref}
+      className={`wa-reveal ${variant === 'tilt' ? 'wa-tilt' : ''} ${className}`}
+      style={style}
+    >
       {children}
     </Tag>
   );

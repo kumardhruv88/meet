@@ -12,7 +12,8 @@
     "explore": "Explore",
     "lists": "Lists",
     "discover": "Discover",
-    "parties": "Parties"
+    "parties": "Parties",
+    "guide": "Guide"
   },
   "hero": {
     "title": "Press play once. Everyone is in the same second.",
@@ -22,7 +23,8 @@
     "codePlaceholder": "abc-defg-hij…",
     "join": "Join",
     "codeInvalid": "Room codes look like abc-defg-hij.",
-    "note": "Free to use. Netflix, Prime Video and Disney+ Hotstar play on each person's own account."
+    "note": "Free to use. Netflix, Prime Video and Disney+ Hotstar play on each person's own account.",
+    "guideLink": "New here? Read the guide"
   },
   "demo": {
     "label": "Preview of a WatchAlong room: four friends watching the same film, all at the same timestamp.",
@@ -97,15 +99,17 @@
     "title": "Everything you watch, together",
     "lead": "Bring whatever you were going to watch anyway. WatchAlong picks the right way to keep everyone in step.",
     "youtubeTitle": "YouTube and web video",
-    "youtubeBody": "Paste a link. The player loads for everyone and stays in step.",
+    "youtubeBody": "Paste a YouTube, MP4 or live-stream link. It plays on every screen at the same moment, in full quality.",
+    "screenTitle": "Any website, with its sound",
+    "screenBody": "Share a browser tab and everyone sees and hears it. Use it for sites that can’t play inside WatchAlong.",
     "streamingTitle": "Netflix, Prime Video, Disney+ Hotstar",
-    "streamingBody": "Everyone watches on their own account while the WatchAlong browser extension keeps the players together. Protected video is never re-streamed.",
+    "streamingBody": "Everyone watches on their own account while the browser extension keeps the players together.",
     "filesTitle": "Your own files",
-    "filesBody": "Pick a file you all have, or stream one from your computer to the room.",
-    "screenTitle": "Screens, games and live streams",
-    "screenBody": "Share a window or a game with its sound, or go live to Twitch and YouTube from the room.",
-    "gamesTitle": "Cards and Ludo",
-    "gamesBody": "Play a round between episodes without leaving the call."
+    "filesBody": "Play a video file you all have, or stream one from your computer to the room.",
+    "gamesTitle": "Ludo, Rummy and card games",
+    "gamesBody": "Play a round between episodes without leaving the call. Bots fill any empty seats.",
+    "liveTitle": "Go live",
+    "liveBody": "Stream the room or a game to Twitch, YouTube and Kick at once, straight from the call."
   },
   "sync": {
     "title": "How everyone stays in the same second",
@@ -116,7 +120,8 @@
   },
   "closing": {
     "title": "Your next movie night starts with a link.",
-    "start": "Start a room"
+    "start": "Start a room",
+    "guide": "Read the guide"
   },
   "footer": {
     "tagline": "Made for watching together.",
@@ -176,7 +181,7 @@
     "accessInvite": "Invite only",
     "create": "Create room",
     "creating": "Creating…",
-    "guestCreate": "Guests can join rooms but can’t create them. Sign in with email to start your own.",
+    "guestCreate": "Guests can join rooms but can’t create them. Sign in with Google or an email link to start your own.",
     "joinTitle": "Have a code?",
     "roomsTitle": "Your rooms",
     "roomsEmpty": "No rooms yet. Create one above, or join a friend’s with their code.",
@@ -851,5 +856,16 @@
     "directStart": "Start direct stream",
     "directStop": "Stop direct stream",
     "directInvalid": "Paste the full RTMP URL including your stream key."
+  },
+  "share": {
+    "title": "Share any tab. Everyone hears the movie.",
+    "lead": "When a site can’t play inside WatchAlong, share its tab instead. Video is tuned for motion and the sound arrives in stereo, without the voice filters that make films sound flat on other call apps.",
+    "step1": "Start a room and send your friends the link.",
+    "step2": "Press Share screen and choose A movie or video.",
+    "step3": "Pick the tab with your movie and switch on Share tab audio.",
+    "note": "Works best in Chrome or Edge on a computer. Netflix, Prime Video and Disney+ block sharing, so use the extension for those.",
+    "pickerTitle": "Choose what to share",
+    "pickerAudio": "Also share tab audio",
+    "pickerShare": "Share"
   }
 }
