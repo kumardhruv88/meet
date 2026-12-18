@@ -513,7 +513,7 @@ Step-by-step guide: [docs/20-deployment.md](docs/20-deployment.md).
 | [Security](.github/workflows/security.yml) | CodeQL, gitleaks, dependency audit, Trivy image scan, ZAP baseline, header checks |
 | [Load & chaos](.github/workflows/load.yml) | k6 joins and WebSocket fan-out (p95 < 100 ms, zero loss) with Toxiproxy faults    |
 | [Deploy](.github/workflows/deploy.yml)     | Staging → production with smoke tests and rollback                                |
-| [Backup](.github/workflows/backup.yml)     | Nightly encrypted database dump to R2 plus a restore test                         |
+| [Backup](.github/workflows/backup.yml)     | Nightly database dump to R2 plus a restore test                                   |
 | [Desktop](.github/workflows/desktop.yml)   | Tauri build                                                                       |
 
 Coverage gates: **90% lines / 85% branches** for packages and services.
