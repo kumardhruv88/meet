@@ -1,0 +1,9 @@
+# Mount at /etc/grafana/provisioning/dashboards/watchalong.yml
+apiVersion: 1
+providers:
+  - name: watchalong
+    folder: WatchAlong
+    type: file
+    disableDeletion: true
+    options:
+      path: /var/lib/grafana/dashboards/watchalong
