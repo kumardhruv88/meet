@@ -14,9 +14,11 @@ import { ROOM_SIZE, TOKENS, call, makeRooms } from './lib.js';
 const SOCKETS = Math.min(Number(__ENV.SOCKETS || 400), TOKENS.length);
 const CHAT_RATE = Number(__ENV.CHAT_RATE || 200);
 const HOLD_S = Number(__ENV.HOLD_S || 60);
-// The gateway allows one chat message a second per socket (10 per 10 s).
-const SENDERS = Math.min(SOCKETS, Math.max(1, CHAT_RATE));
-const SEND_EVERY_MS = Math.max(1000, Math.round((SENDERS / CHAT_RATE) * 1000));
+// The gateway allows 10 chat messages per 10 s per socket; timers jitter, so
+// each sender stays at one per 1.1 s and the rate comes from more senders.
+const MIN_GAP_MS = 1100;
+const SENDERS = Math.min(SOCKETS, Math.max(1, Math.ceil((CHAT_RATE * MIN_GAP_MS) / 1000)));
+const SEND_EVERY_MS = Math.max(MIN_GAP_MS, Math.round((SENDERS / CHAT_RATE) * 1000));
 
 const fanout = new Trend('chat_fanout_ms', true);
 const connected = new Rate('ws_connected');
