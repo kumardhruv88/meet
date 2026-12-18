@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The WatchAlong site may call the studio commands (FFmpeg recording, clips, direct RTMP).",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://watchalong.app/*", "https://*.watchalong.app/*", "http://localhost:3000/*"]
+  },
+  "permissions": ["core:default"]
+}

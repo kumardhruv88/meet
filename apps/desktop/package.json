@@ -1,0 +1,16 @@
+{
+  "name": "@watchalong/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WatchAlong desktop app (Tauri 2): Go Live studio with MP4 recording, clips and direct RTMP through FFmpeg.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "app:dev": "tauri dev",
+    "app:build": "tauri build",
+    "app:icons": "tauri icon icon.svg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}
