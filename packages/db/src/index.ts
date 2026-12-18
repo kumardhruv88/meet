@@ -67,6 +67,7 @@ export type {
   Poll,
   PollVote,
   PushSubscription,
+  StreamDestination,
   RoomJoinRequest,
   Room,
   RoomAccess,

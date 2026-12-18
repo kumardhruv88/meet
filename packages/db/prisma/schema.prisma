@@ -83,19 +83,20 @@ model User {
   friendshipsLow  Friendship[]      @relation("FriendshipLow")
   friendshipsHigh Friendship[]      @relation("FriendshipHigh")
 
-  messages         Message[]
-  messageReactions MessageReaction[]
-  roomReadStates   RoomReadState[]
-  attachments      Attachment[]
-  pollVotes        PollVote[]
-  messageReports   MessageReport[]   @relation("ReportReporter")
-  watchlists       Watchlist[]
-  watchlistItems   WatchlistItem[]
-  itemVotes        WatchlistVote[]
-  titleFeedback    TitleFeedback[]
-  hostedParties    WatchParty[]
-  partyRsvps       PartyRsvp[]
-  pushSubscriptions PushSubscription[]
+  messages           Message[]
+  messageReactions   MessageReaction[]
+  roomReadStates     RoomReadState[]
+  attachments        Attachment[]
+  pollVotes          PollVote[]
+  messageReports     MessageReport[]     @relation("ReportReporter")
+  watchlists         Watchlist[]
+  watchlistItems     WatchlistItem[]
+  itemVotes          WatchlistVote[]
+  titleFeedback      TitleFeedback[]
+  hostedParties      WatchParty[]
+  partyRsvps         PartyRsvp[]
+  pushSubscriptions  PushSubscription[]
+  streamDestinations StreamDestination[]
 
   @@index([isGuest, createdAt])
   @@map("users")
@@ -389,29 +390,29 @@ model MessageReport {
 /// refreshed after 24 h. `externalId` is `movie:603` or `tv:1399` (TMDB ids
 /// are only unique per type).
 model Title {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  source       String    @default("tmdb")
-  externalId   String    @map("external_id")
+  id           String   @id @default(uuid(7)) @db.Uuid
+  source       String   @default("tmdb")
+  externalId   String   @map("external_id")
   /// movie | series
   type         String
   name         String
-  originalName String?   @map("original_name")
+  originalName String?  @map("original_name")
   year         Int?
-  overview     String    @default("")
-  posterPath   String?   @map("poster_path")
-  backdropPath String?   @map("backdrop_path")
+  overview     String   @default("")
+  posterPath   String?  @map("poster_path")
+  backdropPath String?  @map("backdrop_path")
   /// Minutes (movies) or typical episode length (series).
   runtime      Int?
   genres       String[]
   languages    String[]
-  imdbId       String?   @unique @map("imdb_id")
-  popularity   Float     @default(0)
+  imdbId       String?  @unique @map("imdb_id")
+  popularity   Float    @default(0)
   /// Tagline, cast, crew, trailer keys, seasons: `TitleMetadata` in the API.
-  metadata     Json      @default("{}")
+  metadata     Json     @default("{}")
   /// Where to watch by country: `{ IN: { link, flatrate: [...], rent: [...], buy: [...] } }`.
-  availability Json      @default("{}")
-  refreshedAt  DateTime  @map("refreshed_at") @db.Timestamptz(3)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  availability Json     @default("{}")
+  refreshedAt  DateTime @map("refreshed_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   ratings        TitleRating?
   watchlistItems WatchlistItem[]
@@ -447,12 +448,12 @@ model TitleRating {
 /// A personal list (owner) or a room's shared list (room): exactly one is set
 /// (CHECK in the migration). Each user has one default list, made on demand.
 model Watchlist {
-  id         String   @id @default(uuid(7)) @db.Uuid
-  ownerId    String?  @map("owner_id") @db.Uuid
-  roomId     String?  @unique @map("room_id") @db.Uuid
-  name       String
-  isDefault  Boolean  @default(false) @map("is_default")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id        String   @id @default(uuid(7)) @db.Uuid
+  ownerId   String?  @map("owner_id") @db.Uuid
+  roomId    String?  @unique @map("room_id") @db.Uuid
+  name      String
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   owner User?           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   room  Room?           @relation(fields: [roomId], references: [id], onDelete: Cascade)
@@ -591,4 +592,25 @@ model PushSubscription {
 
   @@index([userId])
   @@map("push_subscriptions")
+}
+
+/// An RTMP destination for Go Live multistreaming (docs/17). The stream key is
+/// AES-256-GCM encrypted and never returned by the API.
+model StreamDestination {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  platform  String
+  name      String
+  url       String
+  /// base64(iv | tag | ciphertext)
+  keySealed String   @map("key_sealed")
+  keyHint   String   @map("key_hint")
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("stream_destinations")
 }
