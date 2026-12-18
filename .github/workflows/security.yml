@@ -71,7 +71,7 @@ jobs:
       - name: Build the API image
         run: docker build -f services/api/Dockerfile -t watchalong-api:ci .
       - name: Trivy (fail on high or critical fixable vulnerabilities)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: watchalong-api:ci
           severity: HIGH,CRITICAL
@@ -87,10 +87,10 @@ jobs:
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/watchalong
           REDIS_URL=redis://localhost:6379
           JWT_PRIVATE_KEY=$(awk '{printf "%s\\n", $0}' key.pem)
-          IP_HASH_SALT=ci-salt-ci-salt-ci-salt
+          IP_HASH_SALT=$(openssl rand -hex 16)
           LIVEKIT_URL=wss://livekit.invalid
           LIVEKIT_API_KEY=ci
-          LIVEKIT_API_SECRET=ci-secret-ci-secret-ci-secret-ci-secret
+          LIVEKIT_API_SECRET=$(openssl rand -hex 24)
           STORAGE_DRIVER=r2
           R2_ACCOUNT_ID=ci
           R2_ACCESS_KEY_ID=ci
