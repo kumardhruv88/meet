@@ -122,6 +122,20 @@ This is the **execution order** we will follow. Every step is small, ends with *
 | **8.4** Deploy                | Oracle VM Compose + Caddy, Vercel, Cloudflare, backups + restore test, staging → prod pipeline with rollback | Smoke E2E against staging and prod     |
 | **8.5** Post-launch           | Cloud browser (neko-style), mobile (React Native), unified stream chat, recommender stage 2, E2EE rooms      | Per-feature tests                      |
 
+### Status (2026-12-18)
+
+Phases 0–8.4 are built. Remaining notes:
+
+- **7.3**: Tauri shell, FFmpeg tee pipeline (MP4 record, clip ring buffer, direct RTMP) and studio
+  commands are done. Native GPU capture (WGC/ScreenCaptureKit + LiveKit Rust publish) is deferred:
+  it needs a GPU and MSVC build environment. The web studio covers capture through the browser.
+- **8.4**: Deploy configs are ready (`render.yaml`, `apps/web/vercel.json`, `deploy.yml`,
+  `backup.yml`; see doc 20). They go live once the provider secrets are added.
+- **8.5** done: E2EE rooms (LiveKit frame encryption, key in the link fragment), unified stream chat
+  (Twitch, anonymous read-only), recommender stage 2 (implicit ALS, gated at 5k active users).
+- **8.5** open: cloud browser (needs a dedicated server running neko/Chromium) and the React Native
+  mobile app (needs a mobile toolchain). YouTube live chat needs a YouTube Data API key.
+
 ---
 
 ## Working agreement for each step
