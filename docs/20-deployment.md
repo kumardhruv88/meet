@@ -5,7 +5,7 @@ Everything builds on the providers' servers. Nothing needs Docker or other heavy
 | Piece          | Where                                    | Config                                   |
 | -------------- | ---------------------------------------- | ---------------------------------------- |
 | API (NestJS)   | Render web service (Docker)              | `render.yaml`, `services/api/Dockerfile` |
-| Postgres       | Render Postgres (or Neon)                | `render.yaml` → `DATABASE_URL`           |
+| Postgres       | Neon (free tier)                         | `DATABASE_URL`, `DIRECT_DATABASE_URL`    |
 | Redis          | Render Key Value                         | `render.yaml` → `REDIS_URL`              |
 | Web (Next.js)  | Vercel                                   | `apps/web/vercel.json`                   |
 | Files, backups | Cloudflare R2                            | `R2_*` env vars                          |
@@ -14,8 +14,10 @@ Everything builds on the providers' servers. Nothing needs Docker or other heavy
 ## 1. API on Render
 
 1. Render → **New → Blueprint** → pick this repo. Render reads `render.yaml` and creates
-   `watchalong-api`, `watchalong-db` and `watchalong-kv`.
+   `watchalong-api` and `watchalong-kv`.
 2. Fill the `sync: false` values when asked:
+   - `DATABASE_URL`: Neon's pooled connection string (host ends in `-pooler`).
+   - `DIRECT_DATABASE_URL`: Neon's direct connection string, used by migrations.
    - `JWT_PRIVATE_KEY`: an EC P-256 key in PKCS#8 PEM. Generate it in the Render shell or any
      Linux box: `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256`. Paste it with
      its newlines, or with each newline written as `\n`.
@@ -28,8 +30,7 @@ Everything builds on the providers' servers. Nothing needs Docker or other heavy
 3. Migrations run as the pre-deploy command, so a failed migration never goes live.
 4. Health check: `/ready` (Postgres + Redis). `/health` is liveness only.
 
-Render's free Postgres expires after 30 days. Use Neon's free tier for a lasting database: set
-`DATABASE_URL` to the pooled URL and `DIRECT_DATABASE_URL` to the direct one.
+Create the Neon project in the region closest to the API (Singapore) to keep query latency low.
 
 ## 2. Web on Vercel
 
