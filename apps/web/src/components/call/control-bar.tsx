@@ -7,6 +7,7 @@ import {
   Gauge,
   LayoutGrid,
   Gamepad2,
+  Radio,
   ListVideo,
   MessageSquare,
   Mic,
@@ -85,6 +86,8 @@ export function ControlBar({
   onList,
   gameOpen,
   onGame,
+  liveOpen,
+  onLive,
   unread,
   canShare,
   onLeave,
@@ -103,6 +106,8 @@ export function ControlBar({
   onList: () => void;
   gameOpen: boolean;
   onGame: () => void;
+  liveOpen: boolean;
+  onLive: () => void;
   /** Unread chat messages, shown on the chat button. */
   unread: number;
   canShare: boolean;
@@ -287,6 +292,16 @@ export function ControlBar({
       >
         <Gamepad2 aria-hidden className="size-5" />
       </RoundButton>
+      {canShare ? (
+        <RoundButton
+          label={t('goLive')}
+          pressed={liveOpen}
+          tone={liveOpen ? 'active' : 'idle'}
+          onClick={onLive}
+        >
+          <Radio aria-hidden className="size-5" />
+        </RoundButton>
+      ) : null}
       <button
         type="button"
         onClick={onLeave}
