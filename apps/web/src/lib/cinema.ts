@@ -10,7 +10,7 @@ import {
  * suppression eat music and effects), no DTX (it gates quiet scenes), high
  * Opus bitrate. Slides and code need sharp text instead.
  */
-export type ShareMode = 'movie' | 'screen';
+export type ShareMode = 'movie' | 'screen' | 'game';
 
 /** Content audio exactly as the tab plays it. */
 const rawAudio = {
@@ -39,6 +39,25 @@ export const SHARE_PRESETS: Record<
       dtx: false,
       red: false,
       screenShareEncoding: { maxBitrate: 4_000_000, maxFramerate: 30 },
+      degradationPreference: 'maintain-framerate',
+    },
+  },
+  /** Go Live (docs/17 �3, "Room � Smooth"): 1080p60, frame rate over sharpness. */
+  game: {
+    capture: {
+      audio: rawAudio,
+      systemAudio: 'include',
+      contentHint: 'motion',
+      resolution: { width: 1920, height: 1080, frameRate: 60 },
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'include',
+    },
+    publish: {
+      audioPreset: AudioPresets.musicHighQualityStereo,
+      forceStereo: true,
+      dtx: false,
+      red: false,
+      screenShareEncoding: { maxBitrate: 6_000_000, maxFramerate: 60 },
       degradationPreference: 'maintain-framerate',
     },
   },

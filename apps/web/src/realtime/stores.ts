@@ -29,6 +29,9 @@ export interface RoomState {
   watchlistAt: number;
   /** Version of the room's game, bumped on every move: the game panel refetches its view. */
   gameAt: string;
+  /** Who is live (Go Live), by participant id, with their multistream destinations. */
+  live: Readonly<Record<string, ServerPayload<'live.status'>['destinations']>>;
+  liveAt: number;
 }
 
 export type Correction = ServerPayload<'sync.correct'> & { receivedAt: number };
@@ -64,6 +67,8 @@ export function createRealtimeStores(myId: string | null = null): RealtimeStores
       reactions: [],
       watchlistAt: 0,
       gameAt: '',
+      live: {},
+      liveAt: 0,
     })),
     sync: createStore<SyncState>()(() => ({
       playback: null,
@@ -171,6 +176,15 @@ export function applyServerMessage(
     case 'watchlist.changed':
       room.setState({ watchlistAt: now });
       return;
+    case 'live.status': {
+      const { participantId, state, destinations } = message.d;
+      const live = Object.fromEntries(
+        Object.entries(room.getState().live).filter(([id]) => id !== participantId),
+      );
+      if (state === 'live') live[participantId] = destinations;
+      room.setState({ live, liveAt: now });
+      return;
+    }
     case 'game.changed':
       room.setState({ gameAt: `${message.d.gameId}:${String(message.d.version)}` });
       return;
