@@ -1,0 +1,86 @@
+name: Backups
+
+# Nightly pg_dump → Cloudflare R2 (30-day retention), and a restore test
+# that loads each new dump into a scratch Postgres and checks it (docs/13 §7).
+on:
+  schedule:
+    - cron: '30 21 * * *' # 03:00 IST nightly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+    outputs:
+      key: ${{ steps.dump.outputs.key }}
+    steps:
+      - name: Not configured yet
+        if: env.DATABASE_URL == ''
+        run: echo "::notice::Add BACKUP_DATABASE_URL, R2_* and R2_BACKUP_BUCKET secrets to enable backups."
+      - name: Postgres 17 client
+        if: env.DATABASE_URL != ''
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -so /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+      - name: Dump and upload
+        id: dump
+        if: env.DATABASE_URL != ''
+        run: |
+          key="postgres/$(date -u +%Y/%m/%d)/watchalong-$(date -u +%H%M%S).dump"
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" -f db.dump
+          test -s db.dump
+          aws s3 cp db.dump "s3://$BUCKET/$key" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "Uploaded $(du -h db.dump | cut -f1) to $key"
+      - name: Drop dumps older than 30 days
+        if: env.DATABASE_URL != ''
+        run: |
+          cutoff=$(date -u -d '30 days ago' +%s)
+          aws s3 ls "s3://$BUCKET/postgres/" --recursive --endpoint-url "$R2_ENDPOINT" | while read -r day time _ key; do
+            [ "$(date -u -d "$day $time" +%s)" -lt "$cutoff" ] && aws s3 rm "s3://$BUCKET/$key" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          done || true
+
+  restore-test:
+    needs: backup
+    # Every backup is proven restorable (stricter than the weekly test in docs/13 §7).
+    if: needs.backup.outputs.key != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: restore
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+      TARGET: postgresql://postgres:postgres@localhost:5432/restore
+    steps:
+      - name: Restore the latest dump into a scratch database
+        run: |
+          aws s3 cp "s3://$BUCKET/${{ needs.backup.outputs.key }}" db.dump --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          docker run --rm --network host -v "$PWD:/d" postgres:17 \
+            pg_restore --no-owner --no-privileges --exit-on-error -d "$TARGET" /d/db.dump
+      - name: The restored database is usable
+        run: |
+          docker run --rm --network host postgres:17 psql "$TARGET" -v ON_ERROR_STOP=1 -tc \
+            "SELECT 'users=' || count(*) FROM users; SELECT 'migrations=' || count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL;"
