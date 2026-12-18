@@ -43,6 +43,8 @@ const envSchema = z
 
     /** Pooled connection string, used by the running app. */
     DATABASE_URL: postgresUrl,
+    /** Postgres connections per API process (keep it under the server's or pooler's limit). */
+    DATABASE_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
     /** Direct (non-pooled) connection string, used for migrations. Falls back to DATABASE_URL. */
     DIRECT_DATABASE_URL: postgresUrl.optional(),
 

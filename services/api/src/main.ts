@@ -23,6 +23,7 @@ async function main(): Promise<void> {
 
   // One Prisma client (and pool) per process; DATABASE_URL is the pooled Neon URL.
   const db = createDb(env.DATABASE_URL, {
+    max: env.DATABASE_POOL_SIZE,
     onPoolError: (error) => {
       console.error('Postgres pool error:', error.message);
     },
