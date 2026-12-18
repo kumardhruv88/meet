@@ -336,3 +336,61 @@ label {
     box-shadow: inset 0 0 0 1px rgb(255 69 69 / 0.6);
   }
 }
+
+/* Hero scene: still by default, gently alive when motion is welcome. */
+.wa-hero-progress {
+  transform-box: fill-box;
+  transform-origin: left;
+  transform: scaleX(0.62);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wa-hero-glow {
+    animation: wa-hero-glow 5s ease-in-out infinite alternate;
+  }
+  .wa-hero-progress {
+    animation: wa-hero-progress 40s linear infinite;
+  }
+  .wa-hero-link {
+    animation: wa-hero-link 1.6s linear infinite;
+  }
+  .wa-hero-reaction {
+    animation: wa-hero-reaction 4.2s ease-out infinite both;
+  }
+}
+@keyframes wa-hero-glow {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+@keyframes wa-hero-progress {
+  from {
+    transform: scaleX(0.52);
+  }
+  to {
+    transform: scaleX(0.72);
+  }
+}
+@keyframes wa-hero-link {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+@keyframes wa-hero-reaction {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -70px);
+  }
+}

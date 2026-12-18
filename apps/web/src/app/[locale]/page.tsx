@@ -3,6 +3,7 @@ import { BookOpen } from 'lucide-react';
 import { Link } from '../../i18n/navigation';
 import { JoinByCode } from '../../components/join-by-code';
 import { SOURCE_ART, SyncArt, type SourceKey } from '../../components/landing/landing-art';
+import { HeroScene } from '../../components/landing/hero-scene';
 import { SharePicker } from '../../components/landing/share-picker';
 import { PrimaryLink } from '../../components/primary-link';
 import { Reveal } from '../../components/reveal';
@@ -32,25 +33,30 @@ export default async function LandingPage() {
       <div className="wa-stage">
         <SiteHeader />
         <main id="main">
-          <section className="mx-auto max-w-6xl px-5 pb-16 pt-12 sm:px-8 sm:pt-20">
-            <h1 className="max-w-[15ch] text-[clamp(2.6rem,6.4vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">
-              {t('title')}
-            </h1>
-            <p className="mt-6 max-w-[56ch] text-[17px] leading-relaxed text-fg-2 text-pretty">
-              {t('lead')}
-            </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-start">
-              <PrimaryLink href="/sign-in">{t('start')}</PrimaryLink>
-              <JoinByCode />
+          <section className="mx-auto grid max-w-6xl gap-10 px-5 pb-16 pt-12 sm:px-8 sm:pt-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center">
+            <div>
+              <h1 className="max-w-[15ch] text-[clamp(2.6rem,6.4vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance lg:text-[clamp(2.6rem,4.7vw,4.4rem)]">
+                {t('title')}
+              </h1>
+              <p className="mt-6 max-w-[56ch] text-[17px] leading-relaxed text-fg-2 text-pretty">
+                {t('lead')}
+              </p>
+              <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-start">
+                <PrimaryLink href="/sign-in">{t('start')}</PrimaryLink>
+                <JoinByCode />
+              </div>
+              <p className="mt-1 max-w-[60ch] text-[13px] text-fg-3">{t('note')}</p>
+              <Link
+                href="/guide"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-fg-1 underline decoration-white/25 underline-offset-4 hover:decoration-accent"
+              >
+                <BookOpen aria-hidden className="size-4 text-accent" />
+                {t('guideLink')}
+              </Link>
             </div>
-            <p className="mt-1 max-w-[60ch] text-[13px] text-fg-3">{t('note')}</p>
-            <Link
-              href="/guide"
-              className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-fg-1 underline decoration-white/25 underline-offset-4 hover:decoration-accent"
-            >
-              <BookOpen aria-hidden className="size-4 text-accent" />
-              {t('guideLink')}
-            </Link>
+            <div className="mx-auto hidden w-full max-w-[520px] lg:block">
+              <HeroScene />
+            </div>
           </section>
           <div className="px-3 pb-24 sm:px-8">
             <RoomWindow />
