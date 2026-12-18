@@ -28,6 +28,12 @@ export async function SiteHeader() {
         <Wordmark />
       </Link>
       <nav className="flex items-center gap-2">
+        <Link
+          href="/guide"
+          className="hidden rounded-[10px] px-3 py-2 text-sm font-medium text-fg-2 hover:text-fg-1 sm:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {t('guide')}
+        </Link>
         <LocaleSwitch />
         <Link
           href="/sign-in"

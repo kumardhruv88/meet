@@ -1,6 +1,6 @@
 'use client';
 
-import { Bookmark, CalendarClock, Compass, LogOut } from 'lucide-react';
+import { BookOpen, Bookmark, CalendarClock, Compass, LogOut } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '../../i18n/navigation';
 import { useSession } from '../../lib/session';
@@ -45,6 +45,13 @@ export function AppHeader() {
           >
             <CalendarClock aria-hidden className="size-4" />
             <span className="hidden sm:inline">{tn('parties')}</span>
+          </Link>
+          <Link
+            href="/guide"
+            className="mr-1 flex h-9 items-center gap-2 rounded-full px-3 text-sm text-fg-2 transition-colors hover:bg-white/10 hover:text-fg-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <BookOpen aria-hidden className="size-4" />
+            <span className="hidden sm:inline">{tn('guide')}</span>
           </Link>
           <span
             className="flex items-center gap-2.5"
