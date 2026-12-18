@@ -11,7 +11,7 @@ groups:
           severity: page
         annotations:
           summary: 'API 5xx above 1% for 5 minutes'
-          description: '{{ $value | humanizePercentage }} of requests are failing.'
+          description: 'Check the API error logs and recent deploys.'
 
   - name: realtime
     rules:
@@ -51,7 +51,7 @@ groups:
           severity: ticket
         annotations:
           summary: 'Sync Mode drift p95 above 250 ms'
-          description: 'Rooms are watching out of step ({{ $value | humanizeDuration }}).'
+          description: 'Rooms are watching out of step.'
 
   - name: host
     rules:
@@ -64,7 +64,7 @@ groups:
           severity: ticket
         annotations:
           summary: 'Disk {{ $labels.mountpoint }} above 80%'
-          description: '{{ $value | humanizePercentage }} used on {{ $labels.instance }}.'
+          description: 'Free space is low on {{ $labels.instance }}.'
 
       # The nightly pg_dump → R2 job writes this through node-exporter's textfile collector.
       - alert: BackupFailed

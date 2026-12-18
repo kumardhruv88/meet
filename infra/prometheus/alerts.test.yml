@@ -20,6 +20,9 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: page
+            exp_annotations:
+              summary: 'API 5xx above 1% for 5 minutes'
+              description: 'Check the API error logs and recent deploys.'
 
   - name: abnormal socket drops spike, clean leaves do not
     interval: 1m
@@ -39,6 +42,9 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: page
+            exp_annotations:
+              summary: 'Realtime sockets are dropping'
+              description: 'More than 10% of sockets drop abnormally each minute.'
 
   - name: qoe p95s past their limits
     interval: 1m
@@ -62,11 +68,17 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: ticket
+            exp_annotations:
+              summary: 'Shared audio p95 concealment above 1%'
+              description: 'Viewers hear gaps in shared films and streams.'
       - eval_time: 25m
         alertname: SyncDriftHigh
         exp_alerts:
           - exp_labels:
               severity: ticket
+            exp_annotations:
+              summary: 'Sync Mode drift p95 above 250 ms'
+              description: 'Rooms are watching out of step.'
 
   - name: disk and backups
     interval: 1m
@@ -88,8 +100,14 @@ tests:
               instance: vm-1
               mountpoint: /
               fstype: ext4
+            exp_annotations:
+              summary: 'Disk / above 80%'
+              description: 'Free space is low on vm-1.'
       - eval_time: 40m
         alertname: BackupFailed
         exp_alerts:
           - exp_labels:
               severity: page
+            exp_annotations:
+              summary: 'No successful database backup in 26 hours'
+              description: 'Check the nightly pg_dump job and R2 credentials.'
