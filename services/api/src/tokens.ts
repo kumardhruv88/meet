@@ -9,3 +9,4 @@ export const FETCH = Symbol('FETCH');
 export const BUS = Symbol('BUS');
 export const MEDIA = Symbol('MEDIA');
 export const STORAGE = Symbol('STORAGE');
+export const METRICS = Symbol('METRICS');

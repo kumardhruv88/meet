@@ -16,7 +16,18 @@ import { loggerOptions } from './logger.js';
 import type { Mailer } from './mailer.js';
 import type { RoomBus } from './realtime/room-bus.js';
 import { storageFromEnv, type Storage } from './storage/storage.js';
-import { BUS, ENV, FETCH, KV, MAILER, MEDIA, READINESS_CHECKS, STORAGE } from './tokens.js';
+import {
+  BUS,
+  ENV,
+  FETCH,
+  KV,
+  MAILER,
+  MEDIA,
+  METRICS,
+  READINESS_CHECKS,
+  STORAGE,
+} from './tokens.js';
+import { Metrics } from './observability/metrics.js';
 import { liveKitAdmin } from './rooms/livekit-admin.js';
 import type { MediaAdmin } from './rooms/media-admin.js';
 
@@ -33,6 +44,8 @@ export interface AppModuleOptions {
   media?: MediaAdmin;
   /** Chat attachment files; defaults to what the environment configures. */
   storage?: Storage;
+  /** Prometheus metrics; a fresh registry by default. */
+  metrics?: Metrics;
   /** Extra modules (feature modules, or test-only controllers). */
   imports?: DynamicModule['imports'];
 }
@@ -44,6 +57,10 @@ class CoreModule {
   static forRoot(options: AppModuleOptions): DynamicModule {
     const providers = [
       { provide: ENV, useValue: options.env },
+      {
+        provide: METRICS,
+        useValue: options.metrics ?? new Metrics({ defaults: options.env.NODE_ENV !== 'test' }),
+      },
       { provide: KV, useValue: options.kv },
       { provide: MAILER, useValue: options.mailer },
       { provide: BUS, useValue: options.bus },

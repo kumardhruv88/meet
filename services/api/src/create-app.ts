@@ -11,10 +11,12 @@ import { Logger } from 'nestjs-pino';
 import { AppModule, type AppModuleOptions } from './app.module.js';
 import { IMAGE_MAX_BYTES } from './chat/images.js';
 import { REQUEST_ID_HEADER, generateRequestId } from './common/request-id.js';
+import type { Metrics } from './observability/metrics.js';
+import { statusClass } from './observability/metrics.js';
 import { RealtimeGateway } from './realtime/gateway.js';
 import { serveFiles } from './storage/files-route.js';
 import type { Storage } from './storage/storage.js';
-import { STORAGE } from './tokens.js';
+import { METRICS, STORAGE } from './tokens.js';
 
 /** Request bodies above this are rejected with 413 (image uploads have their own, larger limit). */
 export const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -74,6 +76,26 @@ export async function createApp(options: AppModuleOptions): Promise<NestFastifyA
   );
   fastify.addHook('onSend', async (request, reply) => {
     void reply.header(REQUEST_ID_HEADER, request.id);
+  });
+
+  const metrics = app.get<Metrics>(METRICS);
+  fastify.addHook('onResponse', async (request, reply) => {
+    const route = request.routeOptions.url ?? 'unmatched';
+    if (route === '/metrics') return;
+    metrics.httpDuration.observe(
+      { method: request.method, route, status: statusClass(reply.statusCode) },
+      reply.elapsedTime / 1000,
+    );
+  });
+  // Scraped by Prometheus with a bearer token; closed in production without one.
+  fastify.get('/metrics', async (request, reply) => {
+    const token = options.env.METRICS_TOKEN;
+    const open = token === undefined && options.env.NODE_ENV !== 'production';
+    if (!open && request.headers.authorization !== `Bearer ${token ?? ''}`) {
+      return reply.code(404).send();
+    }
+    const { contentType, body } = await metrics.render();
+    return reply.type(contentType).send(body);
   });
 
   app.get(RealtimeGateway).attach(fastify);
