@@ -17,7 +17,13 @@ export interface CreateDbOptions {
  */
 export function createDb(url: string, options: CreateDbOptions = {}): Db {
   const adapter = new PrismaPg(
-    { connectionString: url, max: options.max ?? 5, connectionTimeoutMillis: 5_000 },
+    {
+      connectionString: url,
+      max: options.max ?? 5,
+      connectionTimeoutMillis: 5_000,
+      // Raw SQL names tables without a schema, so it must resolve inside the same one.
+      ...(options.schema === undefined ? {} : { options: `-c search_path="${options.schema}"` }),
+    },
     {
       ...(options.schema === undefined ? {} : { schema: options.schema }),
       ...(options.onPoolError === undefined ? {} : { onPoolError: options.onPoolError }),
