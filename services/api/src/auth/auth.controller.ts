@@ -202,15 +202,30 @@ export class AuthController {
 
   private setCookie(reply: FastifyReply, session: IssuedSession): void {
     void reply.setCookie(REFRESH_COOKIE, session.refreshToken, {
+      ...this.cookieScope(),
       httpOnly: true,
-      secure: this.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/v1/auth',
       expires: session.refreshExpiresAt,
     });
   }
 
   private clearCookie(reply: FastifyReply): void {
-    void reply.clearCookie(REFRESH_COOKIE, { path: '/v1/auth' });
+    void reply.clearCookie(REFRESH_COOKIE, this.cookieScope());
+  }
+
+  /**
+   * In production the web app and the API usually sit on different sites
+   * (e.g. *.vercel.app and *.onrender.com), where a Lax cookie is never sent on
+   * the app's fetches. SameSite=None + Partitioned (CHIPS) keeps the refresh
+   * cookie working there, scoped to the app's top-level site. CORS still only
+   * admits APP_URL, so no other site can read what a refresh returns.
+   */
+  private cookieScope() {
+    const production = this.env.NODE_ENV === 'production';
+    return {
+      path: '/v1/auth',
+      secure: production,
+      sameSite: production ? ('none' as const) : ('lax' as const),
+      partitioned: production,
+    };
   }
 }
