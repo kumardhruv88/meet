@@ -123,6 +123,12 @@ describe('loadEnv', () => {
       ]);
     });
 
+    it('refuses to switch rate limits off', () => {
+      expect(errorOf({ ...prod, RATE_LIMITS: 'off' }).issues.map((i) => i.variable)).toEqual([
+        'RATE_LIMITS',
+      ]);
+    });
+
     it('forbids filesystem storage', () => {
       expect(errorOf({ ...prod, STORAGE_DRIVER: 'fs' }).issues).toEqual([
         { variable: 'STORAGE_DRIVER', message: expect.stringContaining('must be "r2"') as string },

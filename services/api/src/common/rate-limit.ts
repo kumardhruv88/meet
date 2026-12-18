@@ -10,7 +10,8 @@ import { problem } from '@watchalong/protocol';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AccessTokens } from '../auth/access-tokens.js';
 import type { KeyValueStore } from '../kv.js';
-import { KV } from '../tokens.js';
+import type { Env } from '@watchalong/config';
+import { ENV, KV } from '../tokens.js';
 import { ProblemException } from './problem.filter.js';
 
 export interface RateLimitRule {
@@ -50,6 +51,7 @@ export class RateLimitGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(KV) private readonly kv: KeyValueStore,
     @Inject(AccessTokens) private readonly tokens: AccessTokens,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -57,7 +59,7 @@ export class RateLimitGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (configured === false) return true;
+    if (configured === false || this.env.RATE_LIMITS === 'off') return true;
     const rule = configured ?? DEFAULT_RATE_LIMIT;
     const http = context.switchToHttp();
     const request = http.getRequest<FastifyRequest>();

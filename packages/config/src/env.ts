@@ -96,6 +96,8 @@ const envSchema = z
     /** Encrypts Go Live stream keys (any long random string); falls back to the LiveKit secret. */
     STREAM_KEY_SECRET: z.string().min(32).optional(),
     /** Bearer token Prometheus sends to scrape /metrics. */
+    /** `off` only for load tests on a throwaway stack; production refuses it. */
+    RATE_LIMITS: z.enum(['on', 'off']).default('on'),
     METRICS_TOKEN: z.string().min(16).optional(),
     SENTRY_DSN: z.url().optional(),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
@@ -129,6 +131,13 @@ const envSchema = z
           code: 'custom',
           path: ['LIVEKIT_API_SECRET'],
           message: 'must be at least 32 characters in production',
+        });
+      }
+      if (env.RATE_LIMITS === 'off') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RATE_LIMITS'],
+          message: 'cannot be off in production',
         });
       }
       if (!env.JWT_PRIVATE_KEY) {
