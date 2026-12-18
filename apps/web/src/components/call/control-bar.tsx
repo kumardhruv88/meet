@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Gauge,
   LayoutGrid,
+  Gamepad2,
   ListVideo,
   MessageSquare,
   Mic,
@@ -82,6 +83,8 @@ export function ControlBar({
   onChat,
   listOpen,
   onList,
+  gameOpen,
+  onGame,
   unread,
   canShare,
   onLeave,
@@ -98,6 +101,8 @@ export function ControlBar({
   onChat: () => void;
   listOpen: boolean;
   onList: () => void;
+  gameOpen: boolean;
+  onGame: () => void;
   /** Unread chat messages, shown on the chat button. */
   unread: number;
   canShare: boolean;
@@ -273,6 +278,14 @@ export function ControlBar({
         onClick={onList}
       >
         <ListVideo aria-hidden className="size-5" />
+      </RoundButton>
+      <RoundButton
+        label={t('games')}
+        pressed={gameOpen}
+        tone={gameOpen ? 'active' : 'idle'}
+        onClick={onGame}
+      >
+        <Gamepad2 aria-hidden className="size-5" />
       </RoundButton>
       <button
         type="button"

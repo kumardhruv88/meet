@@ -40,6 +40,7 @@ import { ChatPanel, useChatHistory } from './chat-panel';
 import { ControlBar } from './control-bar';
 import { PeoplePanel } from './people-panel';
 import { RoomListPanel } from './room-list-panel';
+import { GamePanel } from '../games/game-panel';
 import { Stage, type ViewMode } from './stage';
 
 type Ending = 'left' | 'lost' | 'removed' | 'ended';
@@ -174,10 +175,11 @@ function CallLayout({ join }: { join: JoinedRoom }) {
   const { request, state: session } = useSession();
   const [view, setView] = useState<ViewMode>('grid');
   const [lowData, setLowData] = useState(false);
-  const [panel, setPanel] = useState<'people' | 'chat' | 'list' | null>(null);
+  const [panel, setPanel] = useState<'people' | 'chat' | 'list' | 'game' | null>(null);
   const peopleOpen = panel === 'people';
   const chatOpen = panel === 'chat';
   const listOpen = panel === 'list';
+  const gameOpen = panel === 'game';
   const unread = useChatState((s) => s.unread);
   const [lobby, setLobby] = useState<PublicUser[]>([]);
   const [locked, setLocked] = useState(join.room.locked);
@@ -354,6 +356,11 @@ function CallLayout({ join }: { join: JoinedRoom }) {
             <RoomListPanel slug={slug} canPlay={canShare} onClose={closePanel} />
           </div>
         ) : null}
+        {gameOpen ? (
+          <div className="fixed inset-x-3 bottom-24 top-20 z-30 md:static md:inset-auto md:z-auto md:w-[420px] md:shrink-0">
+            <GamePanel slug={slug} onClose={closePanel} />
+          </div>
+        ) : null}
       </div>
 
       <div className="pt-4">
@@ -375,6 +382,10 @@ function CallLayout({ join }: { join: JoinedRoom }) {
           listOpen={listOpen}
           onList={() => {
             setPanel((v) => (v === 'list' ? null : 'list'));
+          }}
+          gameOpen={gameOpen}
+          onGame={() => {
+            setPanel((v) => (v === 'game' ? null : 'game'));
           }}
           unread={chatOpen ? 0 : unread}
           lobbyCount={lobby.length}
