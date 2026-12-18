@@ -5,6 +5,12 @@ import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/chat.service.js';
 import { GamesController } from './games/games.controller.js';
 import { GamesService } from './games/games.service.js';
+import {
+  LiveKitWebhookController,
+  RoomLiveController,
+  StreamDestinationsController,
+} from './live/live.controller.js';
+import { LiveService } from './live/live.service.js';
 import { PartiesController } from './parties/parties.controller.js';
 import { PartiesService } from './parties/parties.service.js';
 import { PushController } from './push/push.controller.js';
@@ -36,6 +42,9 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     PartiesController,
     PushController,
     GamesController,
+    StreamDestinationsController,
+    RoomLiveController,
+    LiveKitWebhookController,
   ],
   providers: [
     UsersService,
@@ -50,6 +59,7 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     PartiesService,
     PushService,
     GamesService,
+    LiveService,
   ],
 })
 export class FeaturesModule {}
