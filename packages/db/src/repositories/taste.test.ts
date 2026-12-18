@@ -79,6 +79,42 @@ describe('TasteRepository', () => {
     expect(Object.fromEntries(await taste.friendsTitles(ravi.id))).toEqual({ 'movie:603': 1 });
   });
 
+  it('exports positive interactions for collaborative filtering', async () => {
+    const lists = new WatchlistsRepository(t.db);
+    const mine = await lists.defaultFor(asha.id);
+    const saved = await lists.addItem({
+      watchlistId: mine.id,
+      addedById: asha.id,
+      titleId: matrix.id,
+    });
+    await lists.addItem({ watchlistId: mine.id, addedById: asha.id, titleId: heat.id });
+    await lists.updateItem(saved.item.id, { status: 'watched' });
+    await taste.setFeedback(ravi.id, matrix.id, 'up');
+    await taste.setFeedback(ravi.id, heat.id, 'down');
+    const room = await t.db.room.create({
+      data: { slug: 'abc-defg-hjk', name: 'R', ownerId: ravi.id },
+    });
+    const shared = await lists.forRoom(room.id, 'R');
+    const voted = await lists.addItem({
+      watchlistId: shared.id,
+      addedById: ravi.id,
+      titleId: heat.id,
+    });
+    await lists.vote(voted.item.id, ravi.id, 1);
+    await lists.vote(voted.item.id, asha.id, -1);
+
+    const rows = (await taste.interactions())
+      .map((r) => `${r.userId === asha.id ? 'asha' : 'ravi'}:${r.kind}:${r.externalId}`)
+      .sort();
+    // Room lists have no owner, thumbs-down and down-votes are not positive.
+    expect(rows).toEqual([
+      'asha:watched:movie:603',
+      'asha:watchlist:movie:949',
+      'ravi:up:movie:603',
+      'ravi:voted_up:movie:949',
+    ]);
+  });
+
   it('stores embeddings per model', async () => {
     await taste.saveEmbeddings(
       [{ externalId: 'movie:603', vector: [0.5, 0.25, ...Array<number>(14).fill(0)] }],
