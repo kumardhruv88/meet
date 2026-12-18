@@ -467,7 +467,13 @@
     "games": "Games",
     "goLive": "Go Live",
     "share_game": "A game (Go Live)",
-    "share_gameHint": "60 fps with game audio and low latency. Multistream from the Go Live panel."
+    "share_gameHint": "60 fps with game audio and low latency. Multistream from the Go Live panel.",
+    "e2ee_on": "Encrypted",
+    "e2ee_copied": "Encrypted link copied",
+    "e2ee_hint": "End-to-end encrypted: only people with this link can see and hear the call. Click to copy the link.",
+    "e2ee_unsupported": "This browser can't encrypt calls; use Chrome, Edge, Firefox or Safari.",
+    "e2ee_enable": "Encrypt",
+    "e2ee_enableHint": "Restart the call end-to-end encrypted. Share the new link: people without it can't see or hear you. Go Live is off in encrypted calls."
   },
   "catalog": {
     "movie": "Movie",

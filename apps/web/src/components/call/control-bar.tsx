@@ -107,7 +107,8 @@ export function ControlBar({
   gameOpen: boolean;
   onGame: () => void;
   liveOpen: boolean;
-  onLive: () => void;
+  /** Absent when Go Live is unavailable (encrypted calls: egress can't decrypt). */
+  onLive?: (() => void) | undefined;
   /** Unread chat messages, shown on the chat button. */
   unread: number;
   canShare: boolean;
@@ -292,7 +293,7 @@ export function ControlBar({
       >
         <Gamepad2 aria-hidden className="size-5" />
       </RoundButton>
-      {canShare ? (
+      {canShare && onLive !== undefined ? (
         <RoundButton
           label={t('goLive')}
           pressed={liveOpen}

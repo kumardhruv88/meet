@@ -44,6 +44,7 @@ import { GamePanel } from '../games/game-panel';
 import { LivePanel } from '../live/live-panel';
 import { useGameLatency } from '../live/use-game-latency';
 import { useQoeReporter } from './use-qoe-reporter';
+import { E2eeActivator, EncryptionBadge, useRoomEncryption, type RoomEncryption } from './e2ee';
 import { Stage, type ViewMode } from './stage';
 
 type Ending = 'left' | 'lost' | 'removed' | 'ended';
@@ -86,6 +87,7 @@ export function CallRoom({
     getTicket,
   });
 
+  const encryption = useRoomEncryption();
   // Created once per join: LiveKitRoom reconnects if this object changes.
   const options = useMemo<RoomOptions>(
     () => ({
@@ -104,6 +106,7 @@ export function CallRoom({
       ...(prefs.audioOutput === undefined ? {} : { audioOutput: { deviceId: prefs.audioOutput } }),
       publishDefaults: { simulcast: true, red: true, dtx: true },
       disconnectOnPageLeave: true,
+      ...(encryption.options === null ? {} : { encryption: encryption.options }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- device choices apply at connect time only
     [],
@@ -161,14 +164,15 @@ export function CallRoom({
         }}
         className="flex h-[calc(100dvh-4rem)] min-h-[32rem] flex-col"
       >
-        <CallLayout join={join} />
+        <E2eeActivator encryption={encryption} />
+        <CallLayout join={join} encryption={encryption} />
         <RoomAudioRenderer />
       </LiveKitRoom>
     </RealtimeProvider>
   );
 }
 
-function CallLayout({ join }: { join: JoinedRoom }) {
+function CallLayout({ join, encryption }: { join: JoinedRoom; encryption: RoomEncryption }) {
   const t = useTranslations('call');
   const room = useRoomContext();
   const state = useConnectionState();
@@ -284,6 +288,7 @@ function CallLayout({ join }: { join: JoinedRoom }) {
         <span className="hidden text-[13px] text-fg-3 sm:inline" translate="no">
           {slug}
         </span>
+        <EncryptionBadge slug={slug} encryption={encryption} />
         <span className="ml-auto flex items-center gap-2 text-[13px] text-fg-2">
           <span className={`size-2 rounded-full ${netTone}`} aria-hidden />
           <span className="sr-only sm:not-sr-only">{netLabel}</span>
@@ -399,9 +404,13 @@ function CallLayout({ join }: { join: JoinedRoom }) {
             setPanel((v) => (v === 'game' ? null : 'game'));
           }}
           liveOpen={liveOpen}
-          onLive={() => {
-            setPanel((v) => (v === 'live' ? null : 'live'));
-          }}
+          onLive={
+            encryption.key === null
+              ? () => {
+                  setPanel((v) => (v === 'live' ? null : 'live'));
+                }
+              : undefined
+          }
           unread={chatOpen ? 0 : unread}
           lobbyCount={lobby.length}
           canShare={canShare}
