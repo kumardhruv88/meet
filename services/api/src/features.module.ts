@@ -23,6 +23,7 @@ import { RoomsController } from './rooms/rooms.controller.js';
 import { RoomsService } from './rooms/rooms.service.js';
 import { SourcesController } from './sources/sources.controller.js';
 import { FriendsService } from './users/friends.service.js';
+import { TelemetryController } from './telemetry/telemetry.controller.js';
 import { UsersController } from './users/users.controller.js';
 import { UsersService } from './users/users.service.js';
 import { WatchlistController } from './watchlist/watchlist.controller.js';
@@ -45,6 +46,7 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     StreamDestinationsController,
     RoomLiveController,
     LiveKitWebhookController,
+    TelemetryController,
   ],
   providers: [
     UsersService,
