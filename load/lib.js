@@ -13,13 +13,15 @@ export const TOKENS = new SharedArray(
 );
 
 export const auth = (token) => ({
-  headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+  headers: { authorization: `Bearer ${token}` },
   tags: {},
 });
 
 export function call(method, path, token, body, name) {
   const params = auth(token);
   params.tags.name = name || path;
+  // The API rejects an empty body sent as JSON, so only label real bodies.
+  if (body !== undefined) params.headers['content-type'] = 'application/json';
   return http.request(
     method,
     `${API}${path}`,
