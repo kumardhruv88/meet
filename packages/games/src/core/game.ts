@@ -41,6 +41,8 @@ export interface Game<S, M, V, O = Record<string, never>> {
   legalMoves(state: S, player: PlayerId): M[];
   /** The move made for a player who ran out of time. */
   onTimeout(state: S, player: PlayerId): M | null;
+  /** A computer player's move; defaults to `onTimeout` when absent. */
+  bot?(state: S, player: PlayerId): M | null;
 }
 
 export const gameError = (code: GameErrorCode, message: string): GameError => ({ code, message });
