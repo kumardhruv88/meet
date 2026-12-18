@@ -21,6 +21,7 @@ import {
 import { useSession } from '../../lib/session';
 import { useResource } from '../../lib/use-resource';
 import { useRoomState } from '../../realtime/provider';
+import { StreamChat } from './stream-chat';
 import { useSenderHealth } from './use-sender-health';
 import { StudioSection } from '../studio/studio-section';
 import { useStudio } from '../studio/use-studio';
@@ -480,6 +481,7 @@ export function LivePanel({ slug, onClose }: { slug: string; onClose: () => void
           </button>
         )}
         <p className="text-[11px] text-fg-3">{t('rules')}</p>
+        <StreamChat />
       </div>
     </aside>
   );

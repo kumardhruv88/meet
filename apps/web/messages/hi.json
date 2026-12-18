@@ -798,7 +798,16 @@
     "goLive": "इस रूम में लाइव जाएँ",
     "goLiveMulti": "लाइव + {count, plural, one {# प्लैटफ़ॉर्म} other {# प्लैटफ़ॉर्म}}",
     "endStream": "स्ट्रीम खत्म करें",
-    "rules": "गो लाइव गेम्स, आपके कैमरे, ऐप्स और आपके अपने कंटेंट के लिए है। मल्टीस्ट्रीम करके आप हर प्लैटफ़ॉर्म की शर्तें मानते हैं।"
+    "rules": "गो लाइव गेम्स, आपके कैमरे, ऐप्स और आपके अपने कंटेंट के लिए है। मल्टीस्ट्रीम करके आप हर प्लैटफ़ॉर्म की शर्तें मानते हैं।",
+    "streamChat": "स्ट्रीम चैट",
+    "streamChat_channel": "Twitch चैनल",
+    "streamChat_placeholder": "Twitch चैनल या लिंक",
+    "streamChat_show": "दिखाएँ",
+    "streamChat_invalid": "यह Twitch चैनल का नाम या लिंक नहीं है।",
+    "streamChat_empty": "चैट का इंतज़ार…",
+    "streamChat_connecting": "कनेक्ट हो रहा है…",
+    "streamChat_live": "कनेक्टेड",
+    "streamChat_error": "फिर से कनेक्ट हो रहा है…"
   },
   "studio": {
     "open": "स्टूडियो खोलें",

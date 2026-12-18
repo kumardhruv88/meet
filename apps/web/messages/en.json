@@ -798,7 +798,16 @@
     "goLive": "Go Live in this room",
     "goLiveMulti": "Go Live + {count, plural, one {# platform} other {# platforms}}",
     "endStream": "End stream",
-    "rules": "Go Live is for games, your camera, apps and your own content. By multistreaming you accept each platform's terms."
+    "rules": "Go Live is for games, your camera, apps and your own content. By multistreaming you accept each platform's terms.",
+    "streamChat": "Stream chat",
+    "streamChat_channel": "Twitch channel",
+    "streamChat_placeholder": "Twitch channel or link",
+    "streamChat_show": "Show",
+    "streamChat_invalid": "That isn't a Twitch channel name or link.",
+    "streamChat_empty": "Waiting for chat…",
+    "streamChat_connecting": "Connecting…",
+    "streamChat_live": "Connected",
+    "streamChat_error": "Reconnecting…"
   },
   "studio": {
     "open": "Open the studio",
