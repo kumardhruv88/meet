@@ -87,6 +87,11 @@ const envSchema = z
 
     TMDB_API_KEY: z.string().min(1).optional(),
     OMDB_API_KEY: z.string().min(1).optional(),
+    /** Web Push (VAPID) keys for reminders; `npx web-push generate-vapid-keys`. Push is off without them. */
+    VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+    VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+    /** Contact for push services, e.g. `mailto:ops@example.com`. */
+    VAPID_SUBJECT: z.string().min(1).default('mailto:noreply@watchalong.app'),
     /** Recommendation embeddings: local MiniLM (default) or the hashing fallback. */
     RECS_EMBEDDER: z.enum(['minilm', 'hash']).optional(),
     /** Where the MiniLM model is cached after its first download. */

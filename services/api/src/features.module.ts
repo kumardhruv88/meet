@@ -5,6 +5,8 @@ import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/chat.service.js';
 import { PartiesController } from './parties/parties.controller.js';
 import { PartiesService } from './parties/parties.service.js';
+import { PushController } from './push/push.controller.js';
+import { PushService } from './push/push.service.js';
 import { RealtimeGateway } from './realtime/gateway.js';
 import { RecsController } from './recs/recs.controller.js';
 import { RecsService } from './recs/recs.service.js';
@@ -30,6 +32,7 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     WatchlistController,
     RecsController,
     PartiesController,
+    PushController,
   ],
   providers: [
     UsersService,
@@ -42,6 +45,7 @@ import { WatchlistService } from './watchlist/watchlist.service.js';
     WatchlistService,
     RecsService,
     PartiesService,
+    PushService,
   ],
 })
 export class FeaturesModule {}

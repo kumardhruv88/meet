@@ -40,10 +40,12 @@
     "rxjs": "^7.8.2",
     "sharp": "^0.35.6",
     "undici": "^8.14.1",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
     "pino-pretty": "^13.2.0",
     "ws": "^8.23.2"

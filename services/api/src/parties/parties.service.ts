@@ -18,6 +18,7 @@ import { keyOfExternal } from '../catalog/tmdb.js';
 import { fail } from '../common/http.js';
 import type { KeyValueStore } from '../kv.js';
 import type { Mailer } from '../mailer.js';
+import { PushService } from '../push/push.service.js';
 import { can } from '../rooms/permissions.js';
 import { DB, ENV, KV, MAILER } from '../tokens.js';
 import { toIcs } from './ics.js';
@@ -110,6 +111,7 @@ export class PartiesService implements OnModuleInit, OnModuleDestroy {
     @Inject(ENV) private readonly env: Env,
     @Inject(MAILER) private readonly mailer: Mailer,
     @Inject(CatalogService) private readonly catalog: CatalogService,
+    @Inject(PushService) private readonly push: PushService,
   ) {
     this.parties = new PartiesRepository(db);
   }
@@ -213,7 +215,7 @@ export class PartiesService implements OnModuleInit, OnModuleDestroy {
     return { filename: `${slug}.ics`, body };
   }
 
-  /** One reminder pass; returns how many emails went out. */
+  /** One reminder pass; returns how many emails and pushes went out. */
   async sweep(now = new Date()): Promise<number> {
     const lock = await this.kv.increment(
       `parties:sweep:${String(Math.floor(now.getTime() / SWEEP_MS))}`,
@@ -225,7 +227,18 @@ export class PartiesService implements OnModuleInit, OnModuleDestroy {
       const due = await this.parties.dueReminders(kind, now);
       for (const party of due) {
         if (!(await this.parties.markReminded(party.id, kind, now))) continue;
+        const what = party.title === null ? party.name : `${party.name} · ${party.title.name}`;
+        sent += await this.push.notify(
+          party.recipients.map((r) => r.userId),
+          {
+            title: kind === 'soon' ? `Starting in 15 minutes: ${what}` : `Tomorrow: ${what}`,
+            body: `${party.room.name} · ${party.startsAt.toUTCString().slice(17, 22)} UTC`,
+            url: `/r/${party.room.slug}`,
+            tag: `party-${party.id}`,
+          },
+        );
         for (const to of party.recipients) {
+          if (to.email === null) continue;
           try {
             await this.mailer.send(this.reminderMail(party, kind, to));
             sent += 1;
@@ -243,7 +256,7 @@ export class PartiesService implements OnModuleInit, OnModuleDestroy {
   private reminderMail(
     party: PartyRecord,
     kind: ReminderKind,
-    to: { email: string; displayName: string },
+    to: { email: string | null; displayName: string },
   ) {
     const url = `${this.env.APP_URL}/r/${party.room.slug}`;
     const what = party.title === null ? party.name : `${party.name} (${party.title.name})`;
@@ -259,7 +272,7 @@ export class PartiesService implements OnModuleInit, OnModuleDestroy {
 <p style="color:#c9b8ba;margin:0 0 20px">${esc(time)} · ${esc(party.room.name)}</p>
 <a href="${esc(url)}" style="display:inline-block;background:#e0283f;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">Join the room</a>
 </div>`;
-    return { to: to.email, subject, text, html };
+    return { to: to.email ?? '', subject, text, html };
   }
 
   private checkTime(startsAt: Date, now: Date): void {
