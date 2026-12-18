@@ -19,9 +19,12 @@ RUN pnpm --filter @watchalong/api deploy --prod --legacy /out/api \
 FROM node:${NODE_VERSION}-slim AS runtime
 ENV NODE_ENV=production
 # Upgrade the base image's packages too, so fixed CVEs don't wait for a new node tag.
+# The API runs on node alone: npm and corepack (and their bundled deps) are removed.
 RUN apt-get update && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends ca-certificates tini \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 COPY --from=build --chown=node:node /out/api /app
 COPY --from=build --chown=node:node /out/migrate /migrate
