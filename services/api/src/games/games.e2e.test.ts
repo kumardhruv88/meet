@@ -170,4 +170,28 @@ describe('room games', () => {
     await host.call('POST', base, { kind: 'rummy' });
     expect(game(await host.call('POST', `${base}/leave`)).status).toBe('over');
   });
+
+  it('guards seats, fills tables and lets a room host end a game', async () => {
+    const { host, friend, outsider, slug } = await room();
+    const base = `/v1/rooms/${slug}/game`;
+    await friend.call('POST', base, { kind: 'ludo', options: { tokens: 4 } });
+    expect((await host.call('POST', `${base}/bots`)).statusCode).toBe(200);
+    expect((await host.call('DELETE', `${base}/seats/${friend.user.id}`)).statusCode).toBe(409);
+    await friend.call('POST', `${base}/bots`);
+    await friend.call('POST', `${base}/bots`);
+    // Four seats is a full Ludo table.
+    expect((await host.call('POST', `${base}/join`)).statusCode).toBe(409);
+    expect((await friend.call('POST', `${base}/bots`)).statusCode).toBe(409);
+    expect((await outsider.call('POST', `${base}/join`)).statusCode).toBe(403);
+    expect((await host.call('POST', `${base}/moves`, { move: { type: 'roll' } })).statusCode).toBe(
+      409,
+    );
+    await friend.call('POST', `${base}/start`);
+    expect((await friend.call('POST', `${base}/leave`)).statusCode).toBe(409);
+    expect((await host.call('POST', `${base}/moves`, { move: { type: 'roll' } })).statusCode).toBe(
+      403,
+    );
+    // The room host may end a table someone else opened.
+    expect(game(await host.call('DELETE', base)).status).toBe('over');
+  });
 });

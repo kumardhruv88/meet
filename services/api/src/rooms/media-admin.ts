@@ -61,13 +61,15 @@ export class RecordingMediaAdmin implements MediaAdmin {
   /** Set to make the next `startStream` fail (nothing shared). */
   failNextStream = false;
   private egresses = 0;
+  lastEgressId = '';
   startStream(roomId: string, userId: string, urls: string[]) {
     this.calls.push({ action: 'startStream', roomId, userId, urls });
     if (this.failNextStream) {
       this.failNextStream = false;
       return Promise.reject(new Error('no screen share'));
     }
-    return Promise.resolve(`EG_${String(++this.egresses)}`);
+    this.lastEgressId = `EG_${String(++this.egresses)}`;
+    return Promise.resolve(this.lastEgressId);
   }
   updateStream(egressId: string, add: string[], remove: string[]) {
     this.calls.push({

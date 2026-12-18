@@ -198,4 +198,53 @@ describe('go live', () => {
     expect((await host.call('GET', base)).json()).toEqual({ live: null });
     expect((await host.call('DELETE', base)).statusCode).toBe(204);
   });
+
+  it('restarts egress, handles failures and lets a host stop someone else', async () => {
+    const { host, viewer, slug } = await room();
+    const base = `/v1/rooms/${slug}/live`;
+    await testDb.db.roomMember.updateMany({
+      where: { userId: viewer.user.id },
+      data: { role: 'cohost' },
+    });
+    const tw = (
+      await host.call('POST', '/v1/stream/destinations', {
+        platform: 'twitch',
+        key: 'tw-key-0001',
+        name: 'Main',
+      })
+    ).json<DestinationView>();
+    const renamed = await host.call('PATCH', `/v1/stream/destinations/${tw.id}`, {
+      name: 'Twitch alt',
+      url: 'rtmps://ingest.example/app',
+    });
+    expect(renamed.json<DestinationView>()).toMatchObject({
+      name: 'Twitch alt',
+      url: 'rtmps://ingest.example/app',
+      keyHint: '••••0001',
+    });
+
+    await host.call('POST', base, { destinations: [tw.id] });
+    const first = media.lastEgressId;
+    await host.call('POST', base, { destinations: [tw.id] });
+    expect(media.calls.filter((c) => c.action === 'stopStream')).toHaveLength(1);
+    await webhook({
+      egressId: media.lastEgressId,
+      state: 'failed',
+      error: 'ingest closed',
+      streams: [],
+    });
+    expect(
+      (await host.call('GET', base)).json<{ live: LiveView }>().live.destinations[0],
+    ).toMatchObject({
+      state: 'failed',
+      error: 'ingest closed',
+    });
+    // A stale egress id no longer matches the session.
+    expect((await webhook({ egressId: first, state: 'active', streams: [] })).statusCode).toBe(204);
+    expect((await viewer.call('DELETE', base)).statusCode).toBe(204);
+    expect((await viewer.call('GET', base)).json()).toEqual({ live: null });
+    const outsider = await actAs(app, testDb.db, 'outsider');
+    expect((await outsider.call('GET', base)).statusCode).toBe(403);
+    expect((await outsider.call('GET', '/v1/rooms/abc-defg-hij/live')).statusCode).toBe(404);
+  });
 });
