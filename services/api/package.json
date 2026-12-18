@@ -5,6 +5,9 @@
   "description": "WatchAlong HTTP API: NestJS on Fastify (docs/07).",
   "license": "MIT",
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=../../.env --import ./dist/observability/instrument.js dist/main.js",
