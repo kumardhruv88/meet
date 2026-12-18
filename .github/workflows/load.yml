@@ -5,10 +5,10 @@ on:
     inputs:
       sockets:
         description: Open WebSockets
-        default: '400'
+        default: '200'
       chat_rate:
         description: Chat messages per second
-        default: '200'
+        default: '60'
       join_rate:
         description: Room joins per second
         default: '50'
@@ -54,8 +54,11 @@ jobs:
         image: ghcr.io/shopify/toxiproxy:2.12.0
         ports: ['8474:8474', '15432:15432', '16379:16379']
     env:
-      SOCKETS: ${{ inputs.sockets || '400' }}
-      CHAT_RATE: ${{ inputs.chat_rate || '200' }}
+      # A hosted runner shares 4 vCPUs between k6, the API, Postgres, Redis and
+      # Toxiproxy, so the default profile is sized for it; the doc 14 §5 scale
+      # (10k sockets, 200 msg/s) runs through the inputs on a bigger box.
+      SOCKETS: ${{ inputs.sockets || '200' }}
+      CHAT_RATE: ${{ inputs.chat_rate || '60' }}
       JOIN_RATE: ${{ inputs.join_rate || '50' }}
       # The API talks to Postgres and Redis through Toxiproxy so chaos can cut them.
       DATABASE_URL: postgresql://postgres:postgres@localhost:15432/watchalong
