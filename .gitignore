@@ -37,3 +37,6 @@ packages/db/src/generated/
 
 # next.js
 apps/web/next-env.d.ts
+
+# k6 fixtures (signed test tokens)
+load/users.json

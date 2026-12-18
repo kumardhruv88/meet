@@ -27,6 +27,8 @@ export default defineConfig({
         // Boot-time preload that only switches on SDKs when their env vars are set.
         'services/api/src/observability/instrument.ts',
         'services/api/src/observability/tracing.ts',
+        // CI-only fixture generator for the k6 load tests.
+        'services/api/src/load-seed.ts',
         // Thin wrappers over <video> and the YouTube iframe: only a real browser plays
         // media, so the watch journeys cover them, not jsdom.
         'apps/web/src/lib/players.ts',
