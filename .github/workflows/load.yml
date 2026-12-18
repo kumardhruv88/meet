@@ -1,0 +1,108 @@
+name: Load & chaos
+
+on:
+  workflow_dispatch:
+    inputs:
+      sockets:
+        description: Open WebSockets
+        default: '400'
+      chat_rate:
+        description: Chat messages per second
+        default: '200'
+      join_rate:
+        description: Room joins per second
+        default: '50'
+  push:
+    branches: [main]
+    paths: ['load/**', '.github/workflows/load.yml']
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  load:
+    name: k6 load + toxiproxy chaos
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: watchalong
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+      toxiproxy:
+        image: ghcr.io/shopify/toxiproxy:2.12.0
+        ports: ['8474:8474', '15432:15432', '16379:16379']
+    env:
+      SOCKETS: ${{ inputs.sockets || '400' }}
+      CHAT_RATE: ${{ inputs.chat_rate || '200' }}
+      JOIN_RATE: ${{ inputs.join_rate || '50' }}
+      # The API talks to Postgres and Redis through Toxiproxy so chaos can cut them.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:15432/watchalong
+      REDIS_URL: redis://localhost:16379
+      NODE_ENV: test
+      RATE_LIMITS: 'off'
+      LIVEKIT_API_KEY: loadkey
+      LIVEKIT_API_SECRET: load-secret-load-secret-load-secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@watchalong/api...
+      - name: Toxiproxy routes for Postgres and Redis
+        run: |
+          curl -sf -X POST localhost:8474/proxies -d '{"name":"postgres","listen":"0.0.0.0:15432","upstream":"postgres:5432"}'
+          curl -sf -X POST localhost:8474/proxies -d '{"name":"redis","listen":"0.0.0.0:16379","upstream":"redis:6379"}'
+      - name: Migrate
+        run: pnpm --filter @watchalong/db migrate:deploy
+      - name: Signing key shared by the API and the seed
+        run: |
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem
+          echo "JWT_PRIVATE_KEY=$(awk '{printf "%s\\n", $0}' key.pem)" >> "$GITHUB_ENV"
+          rm key.pem
+      - name: Start the API
+        working-directory: services/api
+        run: |
+          nohup node dist/main.js > ../../api.log 2>&1 &
+          for _ in $(seq 1 60); do curl -sf localhost:4000/ready > /dev/null && exit 0; sleep 1; done
+          cat ../../api.log; exit 1
+      - name: Seed users
+        run: node services/api/dist/load-seed.js --users "$SOCKETS" > load/users.json
+      - uses: grafana/setup-k6-action@v1
+      - name: Room joins
+        run: k6 run -e JOIN_RATE="$JOIN_RATE" -e JOIN_USERS=200 --summary-export joins.json load/joins.js
+      - name: WebSocket fan-out and chat burst
+        run: k6 run -e SOCKETS="$SOCKETS" -e CHAT_RATE="$CHAT_RATE" --summary-export fanout.json load/ws-fanout.js
+      - name: Chaos drills
+        run: bash load/chaos.sh
+      - name: API log
+        if: always()
+        run: tail -n 200 api.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: load-results
+          path: |
+            joins.json
+            fanout.json
+            api.log
+          retention-days: 14
