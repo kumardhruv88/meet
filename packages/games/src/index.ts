@@ -28,3 +28,39 @@ export type {
   LudoState,
   LudoView,
 } from './ludo/rules.js';
+export { cardId, face, fullDeck, rankLabel, rankOf, SUITS, suitOf } from './cards/deck.js';
+export type { CardId, PlayingCard, Suit } from './cards/deck.js';
+export { canPlay, CLASH_COLOURS, CLASH_DECK, colourClash } from './colour-clash/rules.js';
+export type {
+  ClashCard,
+  ClashColour,
+  ClashEvent,
+  ClashKind,
+  ClashMove,
+  ClashPlayer,
+  ClashState,
+  ClashView,
+} from './colour-clash/rules.js';
+export { compareHands, handName, handStrength, HAND_NAMES, teenPatti } from './teen-patti/rules.js';
+export type {
+  RoundResult,
+  TeenPattiMove,
+  TeenPattiOptions,
+  TeenPattiState,
+  TeenPattiView,
+  TpEvent,
+  TpPlayer,
+} from './teen-patti/rules.js';
+export { analyse, cardPoints, MAX_POINTS, meldKind } from './rummy/melds.js';
+export type { Analysis, MeldKind } from './rummy/melds.js';
+export { FIRST_DROP, HAND_SIZE, MIDDLE_DROP, rummy } from './rummy/rules.js';
+export type {
+  RummyEvent,
+  RummyMove,
+  RummyPlayer,
+  RummyState,
+  RummyStatus,
+  RummyView,
+} from './rummy/rules.js';
+export { GAMES, gameById } from './registry.js';
+export type { AnyGame, GameKind } from './registry.js';
