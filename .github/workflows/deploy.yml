@@ -1,0 +1,84 @@
+name: Deploy
+
+# Staging → production (docs/13 §4). Render and Vercel build the images; this
+# workflow triggers them in order, smoke-tests each, and rolls production back
+# if its smoke test fails. Every step is skipped until the secrets exist.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 30
+    env:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+      API_URL: ${{ vars.API_URL }}
+      WEB_URL: ${{ vars.WEB_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Not configured yet
+        if: env.RENDER_DEPLOY_HOOK == '' || env.API_URL == ''
+        run: echo "::notice::Add RENDER_DEPLOY_HOOK, VERCEL_DEPLOY_HOOK and API_URL/WEB_URL to the staging environment to enable deploys."
+      - name: Deploy API and web
+        if: env.RENDER_DEPLOY_HOOK != '' && env.API_URL != ''
+        run: |
+          curl -sf -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+          [ -z "$VERCEL_DEPLOY_HOOK" ] || curl -sf -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null
+          sleep 120
+      - name: Smoke test
+        if: env.RENDER_DEPLOY_HOOK != '' && env.API_URL != ''
+        run: bash scripts/smoke.sh
+
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    # Add required reviewers to this environment for a manual promotion gate.
+    environment: production
+    timeout-minutes: 30
+    env:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+      API_URL: ${{ vars.API_URL }}
+      WEB_URL: ${{ vars.WEB_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Remember the live deploy for rollback
+        id: before
+        if: env.RENDER_API_KEY != '' && env.RENDER_SERVICE_ID != ''
+        run: |
+          id=$(curl -sf -H "authorization: Bearer $RENDER_API_KEY" \
+            "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys?limit=1&status=live" | jq -r '.[0].deploy.id // empty')
+          echo "deploy=$id" >> "$GITHUB_OUTPUT"
+      - name: Deploy API and web
+        if: env.RENDER_DEPLOY_HOOK != '' && env.API_URL != ''
+        run: |
+          curl -sf -X POST "$RENDER_DEPLOY_HOOK" > /dev/null
+          [ -z "$VERCEL_DEPLOY_HOOK" ] || curl -sf -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null
+          sleep 120
+      - name: Smoke test
+        id: smoke
+        if: env.RENDER_DEPLOY_HOOK != '' && env.API_URL != ''
+        run: bash scripts/smoke.sh
+      - name: Roll back the API
+        if: failure() && steps.smoke.conclusion == 'failure' && steps.before.outputs.deploy != ''
+        run: |
+          curl -sf -X POST -H "authorization: Bearer $RENDER_API_KEY" -H 'content-type: application/json' \
+            -d "{\"deployId\":\"${{ steps.before.outputs.deploy }}\"}" \
+            "https://api.render.com/v1/services/$RENDER_SERVICE_ID/rollbacks"
+          echo "::error::Smoke test failed; rolled the API back to ${{ steps.before.outputs.deploy }}"
