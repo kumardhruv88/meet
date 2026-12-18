@@ -78,6 +78,21 @@ jobs:
           path: coverage/
           retention-days: 14
 
+  alerts:
+    name: Alert rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check config and rules, then run the rule tests
+        run: |
+          docker run --rm -v "$PWD/infra/prometheus:/p" -w /p --entrypoint promtool \
+            prom/prometheus:v3.17.0 check rules alerts.yml
+          docker run --rm -v "$PWD/infra/prometheus:/p" -w /p --entrypoint promtool \
+            prom/prometheus:v3.17.0 test rules alerts.test.yml
+      - name: Dashboards are valid JSON
+        run: for f in infra/grafana/dashboards/*.json; do jq -e .panels "$f" > /dev/null; done
+
   build:
     name: Build
     runs-on: ubuntu-latest

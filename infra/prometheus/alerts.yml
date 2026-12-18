@@ -1,0 +1,79 @@
+# Alerts from docs/13 §6. Tested with `promtool test rules alerts.test.yml`.
+groups:
+  - name: api
+    rules:
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum(rate(watchalong_http_request_duration_seconds_count{status="5xx"}[5m]))
+            / sum(rate(watchalong_http_request_duration_seconds_count[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: 'API 5xx above 1% for 5 minutes'
+          description: '{{ $value | humanizePercentage }} of requests are failing.'
+
+  - name: realtime
+    rules:
+      # Clean closes (1000 normal, 1001 going away) are people leaving, not trouble.
+      - alert: WebSocketDisconnectSpike
+        expr: |
+          sum(rate(watchalong_ws_disconnects_total{reason!~"1000|1001"}[5m])) * 60
+            > 0.1 * clamp_min(sum(watchalong_ws_connections), 10)
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: 'Realtime sockets are dropping'
+          description: 'More than 10% of sockets drop abnormally each minute.'
+
+  - name: qoe
+    rules:
+      - alert: ContentAudioConcealmentHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(watchalong_qoe_audio_concealment_ratio_bucket{kind="content"}[10m]))
+          ) > 0.01
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Shared audio p95 concealment above 1%'
+          description: 'Viewers hear gaps in shared films and streams.'
+
+      - alert: SyncDriftHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(watchalong_qoe_sync_drift_seconds_bucket[10m]))
+          ) > 0.25
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Sync Mode drift p95 above 250 ms'
+          description: 'Rooms are watching out of step ({{ $value | humanizeDuration }}).'
+
+  - name: host
+    rules:
+      - alert: DiskAlmostFull
+        expr: |
+          1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"} > 0.8
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Disk {{ $labels.mountpoint }} above 80%'
+          description: '{{ $value | humanizePercentage }} used on {{ $labels.instance }}.'
+
+      # The nightly pg_dump → R2 job writes this through node-exporter's textfile collector.
+      - alert: BackupFailed
+        expr: |
+          (time() - max(watchalong_backup_last_success_timestamp_seconds) > 26 * 3600)
+            or absent(watchalong_backup_last_success_timestamp_seconds)
+        for: 30m
+        labels:
+          severity: page
+        annotations:
+          summary: 'No successful database backup in 26 hours'
+          description: 'Check the nightly pg_dump job and R2 credentials.'

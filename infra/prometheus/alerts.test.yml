@@ -1,0 +1,95 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: api errors above 1% page, a quiet api does not
+    interval: 1m
+    input_series:
+      - series: 'watchalong_http_request_duration_seconds_count{method="GET",route="/v1/rooms",status="2xx"}'
+        values: '0+100x20'
+      - series: 'watchalong_http_request_duration_seconds_count{method="GET",route="/v1/rooms",status="5xx"}'
+        values: '0x5 0+5x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ApiErrorRateHigh
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: ApiErrorRateHigh
+        exp_alerts:
+          - exp_labels:
+              severity: page
+
+  - name: abnormal socket drops spike, clean leaves do not
+    interval: 1m
+    input_series:
+      - series: 'watchalong_ws_connections{instance="api-1"}'
+        values: '200x20'
+      - series: 'watchalong_ws_disconnects_total{reason="1001"}'
+        values: '0+500x20'
+      - series: 'watchalong_ws_disconnects_total{reason="1006"}'
+        values: '0x5 0+40x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WebSocketDisconnectSpike
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: WebSocketDisconnectSpike
+        exp_alerts:
+          - exp_labels:
+              severity: page
+
+  - name: qoe p95s past their limits
+    interval: 1m
+    input_series:
+      # Every report lands in the 2% concealment bucket and the 0.5 s drift bucket.
+      - series: 'watchalong_qoe_audio_concealment_ratio_bucket{kind="content",le="0.01"}'
+        values: '0x30'
+      - series: 'watchalong_qoe_audio_concealment_ratio_bucket{kind="content",le="0.02"}'
+        values: '0+10x30'
+      - series: 'watchalong_qoe_audio_concealment_ratio_bucket{kind="content",le="+Inf"}'
+        values: '0+10x30'
+      - series: 'watchalong_qoe_sync_drift_seconds_bucket{le="0.25"}'
+        values: '0x30'
+      - series: 'watchalong_qoe_sync_drift_seconds_bucket{le="0.5"}'
+        values: '0+10x30'
+      - series: 'watchalong_qoe_sync_drift_seconds_bucket{le="+Inf"}'
+        values: '0+10x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ContentAudioConcealmentHigh
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+      - eval_time: 25m
+        alertname: SyncDriftHigh
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+
+  - name: disk and backups
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{instance="vm-1",mountpoint="/",fstype="ext4"}'
+        values: '10x30'
+      - series: 'node_filesystem_size_bytes{instance="vm-1",mountpoint="/",fstype="ext4"}'
+        values: '100x30'
+      - series: 'node_filesystem_avail_bytes{instance="vm-1",mountpoint="/run",fstype="tmpfs"}'
+        values: '1x30'
+      - series: 'node_filesystem_size_bytes{instance="vm-1",mountpoint="/run",fstype="tmpfs"}'
+        values: '100x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              instance: vm-1
+              mountpoint: /
+              fstype: ext4
+      - eval_time: 40m
+        alertname: BackupFailed
+        exp_alerts:
+          - exp_labels:
+              severity: page

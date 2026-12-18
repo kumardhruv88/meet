@@ -1,0 +1,28 @@
+# Scrape config for the single-VM deployment (docs/13 §6).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+
+rule_files:
+  - alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  - job_name: api
+    authorization:
+      credentials_file: /etc/prometheus/metrics-token
+    static_configs:
+      - targets: ['api:4000']
+
+  - job_name: livekit
+    static_configs:
+      - targets: ['livekit:6789']
+
+  # Disk, CPU and the nightly backup's textfile metric.
+  - job_name: node
+    static_configs:
+      - targets: ['node-exporter:9100']
