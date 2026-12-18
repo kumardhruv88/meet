@@ -275,3 +275,31 @@ export function youtubeIdOf(mediaId: string | null | undefined): string | null {
   const id = mediaId.slice(3);
   return YT_ID.test(id) ? id : null;
 }
+
+/**
+ * Streaming services whose content may never be restreamed (docs/17 �4).
+ * Matched against what a capture exposes: a window title, a tab label or a URL.
+ */
+const STREAMING_SERVICES: [RegExp, string][] = [
+  [/netflix/i, 'Netflix'],
+  [/prime\s*video|primevideo/i, 'Prime Video'],
+  [/hotstar/i, 'JioHotstar'],
+  [/jiocinema/i, 'JioCinema'],
+  [/disney\s*\+|disneyplus/i, 'Disney+'],
+  [/crunchyroll/i, 'Crunchyroll'],
+  [/\bhulu\b/i, 'Hulu'],
+  [/\bhbo\b|\bmax\.com\b/i, 'Max'],
+  [/sonyliv/i, 'SonyLIV'],
+  [/\bzee5\b/i, 'ZEE5'],
+  [/apple\s*tv/i, 'Apple TV'],
+  [/peacock/i, 'Peacock'],
+  [/paramount\s*\+|paramountplus/i, 'Paramount+'],
+  [/mx\s*player/i, 'MX Player'],
+];
+
+/** The streaming service a captured source shows, or null when it looks fine to restream. */
+export function streamingServiceIn(label: string | null | undefined): string | null {
+  if (label === null || label === undefined) return null;
+  for (const [pattern, name] of STREAMING_SERVICES) if (pattern.test(label)) return name;
+  return null;
+}

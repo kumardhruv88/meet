@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseSource, syncSiteOf, syncTargetOf, youtubeIdOf } from './sources.js';
+import {
+  parseSource,
+  streamingServiceIn,
+  syncSiteOf,
+  syncTargetOf,
+  youtubeIdOf,
+} from './sources.js';
 
 describe('parseSource', () => {
   it.each([
@@ -77,5 +83,18 @@ describe('parseSource', () => {
     expect(youtubeIdOf('yt:dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
     expect(youtubeIdOf('url:abc')).toBeNull();
     expect(youtubeIdOf(null)).toBeNull();
+  });
+});
+
+describe('streamingServiceIn', () => {
+  it('spots streaming services in capture labels and lets games through', () => {
+    expect(streamingServiceIn('Stranger Things | Netflix - Google Chrome')).toBe('Netflix');
+    expect(streamingServiceIn('https://www.primevideo.com/detail/x')).toBe('Prime Video');
+    expect(streamingServiceIn('Disney+ Hotstar')).toBe('JioHotstar');
+    expect(streamingServiceIn('Watch on Disney+')).toBe('Disney+');
+    expect(streamingServiceIn('Valorant')).toBeNull();
+    expect(streamingServiceIn('Maximum Overdrive.mp4')).toBeNull();
+    expect(streamingServiceIn(undefined)).toBeNull();
+    expect(streamingServiceIn(null)).toBeNull();
   });
 });

@@ -93,6 +93,8 @@ const envSchema = z
     /** Contact for push services, e.g. `mailto:ops@example.com`. */
     VAPID_SUBJECT: z.string().min(1).default('mailto:noreply@watchalong.app'),
     /** Recommendation embeddings: local MiniLM (default) or the hashing fallback. */
+    /** Encrypts Go Live stream keys (any long random string); falls back to the LiveKit secret. */
+    STREAM_KEY_SECRET: z.string().min(32).optional(),
     RECS_EMBEDDER: z.enum(['minilm', 'hash']).optional(),
     /** Where the MiniLM model is cached after its first download. */
     RECS_MODEL_DIR: z.string().min(1).optional(),

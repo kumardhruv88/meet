@@ -252,6 +252,22 @@ export const serverEvents = {
   'chat.typing': z.object({ participantId: ParticipantId, displayName: z.string().min(1).max(50) }),
   /** The room's watchlist changed (not sequenced): clients refetch it over REST. */
   'watchlist.changed': z.object({ watchlistId: Id }),
+  /** Someone went live or changed their multistream (not sequenced): docs/17 �6. */
+  'live.status': z.object({
+    participantId: ParticipantId,
+    state: z.enum(['live', 'stopped']),
+    destinations: z
+      .array(
+        z.object({
+          id: Id,
+          platform: z.enum(['twitch', 'youtube', 'kick', 'custom']),
+          name: z.string().min(1).max(60),
+          state: z.enum(['starting', 'live', 'failed', 'stopped']),
+          error: z.string().max(200).optional(),
+        }),
+      )
+      .max(5),
+  }),
   /** The room's game moved on (not sequenced): clients refetch their private view over REST. */
   'game.changed': z.object({ gameId: Id, version: z.number().int().min(0) }),
   'sync.correct': z.union([
