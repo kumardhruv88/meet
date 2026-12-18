@@ -1,0 +1,6 @@
+10035	IGNORE	(HSTS over plain http in CI; set in production behind TLS)
+10049	IGNORE	(Cacheable responses: JSON health endpoints)
+10021	FAIL	(X-Content-Type-Options missing)
+10038	FAIL	(CSP header missing)
+90022	FAIL	(Application error disclosure)
+10023	FAIL	(Debug error messages)

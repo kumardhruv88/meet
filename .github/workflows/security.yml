@@ -48,3 +48,78 @@ jobs:
           languages: javascript-typescript
           queries: security-and-quality
       - uses: github/codeql-action/analyze@v4
+
+  image:
+    name: API image scan + ZAP baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: watchalong
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the API image
+        run: docker build -f services/api/Dockerfile -t watchalong-api:ci .
+      - name: Trivy (fail on high or critical fixable vulnerabilities)
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: watchalong-api:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Run the image like production
+        run: |
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out key.pem
+          cat > api.env <<ENV
+          NODE_ENV=production
+          APP_URL=http://localhost:3000
+          API_URL=http://localhost:4000
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/watchalong
+          REDIS_URL=redis://localhost:6379
+          JWT_PRIVATE_KEY=$(awk '{printf "%s\\n", $0}' key.pem)
+          IP_HASH_SALT=ci-salt-ci-salt-ci-salt
+          LIVEKIT_URL=wss://livekit.invalid
+          LIVEKIT_API_KEY=ci
+          LIVEKIT_API_SECRET=ci-secret-ci-secret-ci-secret-ci-secret
+          STORAGE_DRIVER=r2
+          R2_ACCOUNT_ID=ci
+          R2_ACCESS_KEY_ID=ci
+          R2_SECRET_ACCESS_KEY=ci
+          R2_BUCKET=ci
+          MAIL_DRIVER=log
+          ENV
+          rm key.pem
+          docker run --rm --network host --env-file api.env --workdir /migrate --entrypoint node \
+            watchalong-api:ci node_modules/prisma/build/index.js migrate deploy
+          docker run -d --name api --network host --env-file api.env watchalong-api:ci
+          for _ in $(seq 1 60); do curl -sf localhost:4000/ready > /dev/null && exit 0; sleep 1; done
+          docker logs api; exit 1
+      - name: Production headers
+        run: |
+          headers=$(curl -sI localhost:4000/health)
+          echo "$headers"
+          for h in strict-transport-security x-content-type-options content-security-policy; do
+            grep -qi "^$h:" <<< "$headers" || { echo "::error::missing $h"; exit 1; }
+          done
+          # /metrics stays closed in production without a token.
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:4000/metrics)" = 404
+      - name: ZAP baseline (passive scan of the API)
+        uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: http://localhost:4000/health
+          rules_file_name: .github/zap-rules.tsv
+          cmd_options: -a -j
+          allow_issue_writing: false
+      - name: API log
+        if: always()
+        run: docker logs api 2>&1 | tail -n 100 || true
