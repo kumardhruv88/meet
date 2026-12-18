@@ -17,6 +17,12 @@ export function SignInPanel() {
   const { state, signIn } = useSession();
   const id = useId();
   const [pending, setPending] = useState<Pending>(null);
+  const [providers, setProviders] = useState({ google: false, github: false });
+  useEffect(() => {
+    api<{ google: boolean; github: boolean }>('/v1/auth/providers').then(setProviders, () => {
+      // Without the list, keep the one-click buttons hidden; email and guest still work.
+    });
+  }, []);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<{ field: 'email' | 'guest'; message: string } | null>(null);
 
@@ -117,22 +123,29 @@ export function SignInPanel() {
         </button>
       </form>
 
-      <div className="my-6 flex items-center gap-3 text-[13px] text-fg-3" aria-hidden>
-        <span className="h-px flex-1 bg-white/10" />
-        {t('or')}
-        <span className="h-px flex-1 bg-white/10" />
-      </div>
-
-      <div className="grid gap-3">
-        <a href={oauthStartUrl('google', next)} className={secondaryButtonClass}>
-          <GoogleMark />
-          {t('google')}
-        </a>
-        <a href={oauthStartUrl('github', next)} className={secondaryButtonClass}>
-          <GitHubMark />
-          {t('github')}
-        </a>
-      </div>
+      {providers.google || providers.github ? (
+        <>
+          <div className="my-6 flex items-center gap-3 text-[13px] text-fg-3" aria-hidden>
+            <span className="h-px flex-1 bg-white/10" />
+            {t('or')}
+            <span className="h-px flex-1 bg-white/10" />
+          </div>
+          <div className="grid gap-3">
+            {providers.google ? (
+              <a href={oauthStartUrl('google', next)} className={secondaryButtonClass}>
+                <GoogleMark />
+                {t('google')}
+              </a>
+            ) : null}
+            {providers.github ? (
+              <a href={oauthStartUrl('github', next)} className={secondaryButtonClass}>
+                <GitHubMark />
+                {t('github')}
+              </a>
+            ) : null}
+          </div>
+        </>
+      ) : null}
 
       <form onSubmit={onGuest} className="mt-8 grid gap-3 border-t border-white/[0.07] pt-6">
         <h2 className="font-medium">{t('guestTitle')}</h2>
