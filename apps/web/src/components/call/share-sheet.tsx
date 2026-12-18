@@ -2,7 +2,16 @@
 
 import { useLocalParticipant } from '@livekit/components-react';
 import { Track } from 'livekit-client';
-import { Clapperboard, FileVideo, Info, Monitor, MonitorX, VolumeX, X } from 'lucide-react';
+import {
+  Clapperboard,
+  FileVideo,
+  Gamepad2,
+  Info,
+  Monitor,
+  MonitorX,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import { canShareAudio, SHARE_PRESETS, type ShareMode } from '../../lib/cinema';
@@ -128,6 +137,21 @@ export function ShareSheet({
           <span>
             <span className="block text-sm font-medium">{t('share_movie')}</span>
             <span className="mt-0.5 block text-[12px] text-fg-2">{t('share_movieHint')}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className={option}
+          onClick={() => {
+            choose('game');
+          }}
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-violet-500/20 text-violet-300">
+            <Gamepad2 aria-hidden className="size-5" />
+          </span>
+          <span>
+            <span className="block text-sm font-medium">{t('share_game')}</span>
+            <span className="mt-0.5 block text-[12px] text-fg-2">{t('share_gameHint')}</span>
           </span>
         </button>
         <button

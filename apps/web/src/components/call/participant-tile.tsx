@@ -11,6 +11,7 @@ import {
 import { ConnectionQuality, Track } from 'livekit-client';
 import { MicOff, MonitorUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useRoomState } from '../../realtime/provider';
 import { Avatar } from '../home/panel';
 
 /** One person (or their shared screen) on the stage, with the speaking ring from the reference. */
@@ -34,6 +35,7 @@ export function ParticipantTile({
       : participant.identity;
   const label = participant.isLocal ? `${name} (${t('you')})` : name;
   const showVideo = isTrackReference(trackRef) && !camMuted;
+  const live = useRoomState((s) => (isScreen ? s.live[participant.identity] : undefined));
 
   return (
     <div
@@ -67,6 +69,21 @@ export function ParticipantTile({
           </span>
         </span>
       </div>
+      {live === undefined ? null : (
+        <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-[6px] bg-red-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-lg">
+          <span className="size-1.5 animate-pulse rounded-full bg-white" />
+          {t('live')}
+          {live.filter((d) => d.state === 'live').length > 0 ? (
+            <span className="font-medium normal-case tracking-normal opacity-90">
+              �{' '}
+              {live
+                .filter((d) => d.state === 'live')
+                .map((d) => d.name)
+                .join(', ')}
+            </span>
+          ) : null}
+        </span>
+      )}
       {quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost ? (
         <span
           title={quality === ConnectionQuality.Lost ? t('net_lost') : t('net_poor')}
