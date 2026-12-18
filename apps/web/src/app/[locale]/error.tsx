@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
+import { reportError } from '../../lib/monitoring';
 
 export default function ErrorPage({
   error,
@@ -13,6 +14,7 @@ export default function ErrorPage({
   const t = useTranslations('error');
   useEffect(() => {
     console.error(error);
+    reportError(error);
   }, [error]);
   return (
     <main id="main" className="wa-stage flex min-h-dvh flex-col justify-center px-5 sm:px-8">
