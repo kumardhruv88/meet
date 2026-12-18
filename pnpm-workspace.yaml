@@ -31,3 +31,7 @@ minimumReleaseAgeExclude:
   - '@next/swc-win32-x64-msvc@16.5.3'
   - next-intl@4.17.4
   - next@16.5.3
+
+overrides:
+  # CVE-2026-121707 (ReDoS in Schema.TemplateLiteral), pulled in by Prisma's CLI.
+  effect: ^3.22.1

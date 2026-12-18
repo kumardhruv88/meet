@@ -18,7 +18,9 @@ RUN pnpm --filter @watchalong/api deploy --prod --legacy /out/api \
 
 FROM node:${NODE_VERSION}-slim AS runtime
 ENV NODE_ENV=production
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini \
+# Upgrade the base image's packages too, so fixed CVEs don't wait for a new node tag.
+RUN apt-get update && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build --chown=node:node /out/api /app
