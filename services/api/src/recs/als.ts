@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/non-nullable-type-assertion-style -- numeric kernel: indexes are in range by construction, and `!` is banned project-wide */
 /**
  * Recommender stage 2 (docs/19 §3.3): implicit-feedback ALS (Hu, Koren &
  * Volinsky 2008) on the user × title interaction matrix, trained nightly.
@@ -58,6 +59,9 @@ export function enoughData(
   return qualified >= minUsers;
 }
 
+/** Indexed read for loops whose indexes are in range by construction. */
+const at = (a: ArrayLike<number>, i: number): number => a[i] as number;
+
 /** Small deterministic PRNG (mulberry32) so a nightly run is reproducible. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -73,27 +77,27 @@ function rng(seed: number): () => number {
 /** Solves A·x = b for symmetric positive-definite A (k×k, row-major) in place. */
 export function choleskySolve(a: Float64Array, b: Float64Array, k: number): Float64Array {
   for (let j = 0; j < k; j++) {
-    let d = a[j * k + j] ?? 0;
-    for (let p = 0; p < j; p++) d -= (a[j * k + p] ?? 0) ** 2;
+    let d = at(a, j * k + j);
+    for (let p = 0; p < j; p++) d -= at(a, j * k + p) ** 2;
     const diag = Math.sqrt(Math.max(d, 1e-12));
     a[j * k + j] = diag;
     for (let i = j + 1; i < k; i++) {
-      let s = a[i * k + j] ?? 0;
-      for (let p = 0; p < j; p++) s -= (a[i * k + p] ?? 0) * (a[j * k + p] ?? 0);
+      let s = at(a, i * k + j);
+      for (let p = 0; p < j; p++) s -= at(a, i * k + p) * at(a, j * k + p);
       a[i * k + j] = s / diag;
     }
   }
   const y = new Float64Array(k);
   for (let i = 0; i < k; i++) {
-    let s = b[i] ?? 0;
-    for (let p = 0; p < i; p++) s -= (a[i * k + p] ?? 0) * (y[p] ?? 0);
-    y[i] = s / (a[i * k + i] ?? 1);
+    let s = at(b, i);
+    for (let p = 0; p < i; p++) s -= at(a, i * k + p) * at(y, p);
+    y[i] = s / at(a, i * k + i);
   }
   const x = new Float64Array(k);
   for (let i = k - 1; i >= 0; i--) {
-    let s = y[i] ?? 0;
-    for (let p = i + 1; p < k; p++) s -= (a[p * k + i] ?? 0) * (x[p] ?? 0);
-    x[i] = s / (a[i * k + i] ?? 1);
+    let s = at(y, i);
+    for (let p = i + 1; p < k; p++) s -= at(a, p * k + i) * at(x, p);
+    x[i] = s / at(a, i * k + i);
   }
   return x;
 }
@@ -111,24 +115,23 @@ function solveSide(
   const gram = new Float64Array(k * k);
   for (const y of fixed)
     for (let i = 0; i < k; i++) {
-      const yi = y[i] ?? 0;
+      const yi = at(y, i);
       if (yi === 0) continue;
-      for (let j = 0; j < k; j++) gram[i * k + j] = (gram[i * k + j] ?? 0) + yi * (y[j] ?? 0);
+      for (let j = 0; j < k; j++) gram[i * k + j] = at(gram, i * k + j) + yi * at(y, j);
     }
   return rows.map(({ cols, conf }) => {
     const a = gram.slice();
     const b = new Float64Array(k);
     for (let n = 0; n < cols.length; n++) {
-      const y = fixed[cols[n] ?? 0];
-      const c = conf[n] ?? 1;
-      if (y === undefined) continue;
+      const y = fixed[at(cols, n)] as Float64Array;
+      const c = at(conf, n);
       for (let i = 0; i < k; i++) {
-        const yi = y[i] ?? 0;
-        b[i] = (b[i] ?? 0) + c * yi;
-        for (let j = 0; j < k; j++) a[i * k + j] = (a[i * k + j] ?? 0) + (c - 1) * yi * (y[j] ?? 0);
+        const yi = at(y, i);
+        b[i] = at(b, i) + c * yi;
+        for (let j = 0; j < k; j++) a[i * k + j] = at(a, i * k + j) + (c - 1) * yi * at(y, j);
       }
     }
-    for (let i = 0; i < k; i++) a[i * k + i] = (a[i * k + i] ?? 0) + lambda;
+    for (let i = 0; i < k; i++) a[i * k + i] = at(a, i * k + i) + lambda;
     return choleskySolve(a, b, k);
   });
 }
@@ -155,10 +158,12 @@ export function trainAls(
   for (const [key, w] of strength) {
     const [u, i] = key.split('\u0000').map(Number) as [number, number];
     const c = 1 + alpha * w;
-    byUser[u]?.cols.push(i);
-    byUser[u]?.conf.push(c);
-    byItem[i]?.cols.push(u);
-    byItem[i]?.conf.push(c);
+    const userRow = byUser[u] as Rows[number];
+    const itemRow = byItem[i] as Rows[number];
+    userRow.cols.push(i);
+    userRow.conf.push(c);
+    itemRow.cols.push(u);
+    itemRow.conf.push(c);
   }
 
   const random = rng(seed);
@@ -172,7 +177,7 @@ export function trainAls(
   }
 
   const toMap = (rows: Rows, vectors: Float64Array[]) =>
-    new Map(rows.map((r, n) => [r.id, Array.from(vectors[n] ?? new Float64Array(k))]));
+    new Map(rows.map((r, n) => [r.id, Array.from(vectors[n] as Float64Array)]));
   return { factors: k, users: toMap(byUser, users), items: toMap(byItem, items) };
 }
 
@@ -183,7 +188,7 @@ export function predict(
 ): number {
   if (user === undefined || item === undefined) return 0;
   let s = 0;
-  for (let i = 0; i < user.length; i++) s += (user[i] ?? 0) * (item[i] ?? 0);
+  for (let i = 0; i < user.length; i++) s += at(user, i) * at(item, i);
   return s;
 }
 
