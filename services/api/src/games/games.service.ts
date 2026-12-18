@@ -15,7 +15,8 @@ import { fail } from '../common/http.js';
 import type { KeyValueStore } from '../kv.js';
 import type { RoomBus } from '../realtime/room-bus.js';
 import { can } from '../rooms/permissions.js';
-import { BUS, DB, KV } from '../tokens.js';
+import type { Metrics } from '../observability/metrics.js';
+import { BUS, DB, KV, METRICS } from '../tokens.js';
 
 /** A game lives as long as people might come back to it. */
 const TTL_SECONDS = 6 * 3600;
@@ -99,6 +100,7 @@ export class GamesService implements OnModuleDestroy {
     @Inject(DB) private readonly db: Db,
     @Inject(KV) private readonly kv: KeyValueStore,
     @Inject(BUS) private readonly bus: RoomBus,
+    @Inject(METRICS) private readonly metrics: Metrics,
   ) {}
 
   onModuleDestroy(): void {
@@ -259,6 +261,7 @@ export class GamesService implements OnModuleDestroy {
       fail('VALIDATION_FAILED', 'That is not a move.');
     }
     if (error !== null) fail(ERROR_CODES[error.code], error.message);
+    this.metrics.gameMoves.inc({ game: r.kind, by: player.startsWith('bot:') ? 'bot' : 'player' });
     const outcome = game.isOver(state);
     return {
       ...r,

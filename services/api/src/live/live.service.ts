@@ -7,7 +7,8 @@ import type { KeyValueStore } from '../kv.js';
 import type { RoomBus } from '../realtime/room-bus.js';
 import type { EgressUpdate, MediaAdmin, StreamQuality } from '../rooms/media-admin.js';
 import { can } from '../rooms/permissions.js';
-import { BUS, DB, ENV, KV, MEDIA } from '../tokens.js';
+import type { Metrics } from '../observability/metrics.js';
+import { BUS, DB, ENV, KV, MEDIA, METRICS } from '../tokens.js';
 import { ingestUrl, keyHint, Sealer } from './seal.js';
 
 export const PLATFORMS = ['twitch', 'youtube', 'kick', 'custom'] as const;
@@ -100,6 +101,7 @@ export class LiveService {
     @Inject(BUS) private readonly bus: RoomBus,
     @Inject(MEDIA) private readonly media: MediaAdmin,
     @Inject(ENV) env: Env,
+    @Inject(METRICS) private readonly metrics: Metrics,
   ) {
     this.sealer = new Sealer(env.STREAM_KEY_SECRET ?? env.LIVEKIT_API_SECRET);
   }
@@ -232,6 +234,7 @@ export class LiveService {
         fail('UNAVAILABLE', 'Start sharing your game first, then go live.');
       }
       await this.kv.set(egressKey(egressId), roomId, TTL_SECONDS);
+      this.metrics.liveStarts.inc({ multistream: outputs.length > 1 ? 'yes' : 'no' });
     }
     const session: LiveSession = {
       roomId,

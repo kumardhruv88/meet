@@ -15,7 +15,8 @@ import { ChatService } from '../chat/chat.service.js';
 import { ProblemException } from '../common/problem.filter.js';
 import type { KeyValueStore } from '../kv.js';
 import { can } from '../rooms/permissions.js';
-import { BUS, DB, KV } from '../tokens.js';
+import type { Metrics } from '../observability/metrics.js';
+import { BUS, DB, KV, METRICS } from '../tokens.js';
 import type { BusMessage, RoomBus } from './room-bus.js';
 import { SyncService } from './sync.service.js';
 import { consumeTicket, type TicketClaims } from './tickets.js';
@@ -62,6 +63,7 @@ export class RealtimeGateway implements OnModuleDestroy {
     @Inject(DB) private readonly db: Db,
     @Inject(ChatService) private readonly chat: ChatService,
     @Inject(SyncService) private readonly sync: SyncService,
+    @Inject(METRICS) private readonly metrics: Metrics,
   ) {
     this.unsubscribe = bus.onMessage((m) => {
       this.deliver(m);
@@ -112,8 +114,10 @@ export class RealtimeGateway implements OnModuleDestroy {
         chain = chain.then(() => this.onFrame(ready, raw));
       }
     });
-    socket.on('close', () => {
-      if (conn !== undefined) void this.disconnect(conn);
+    socket.on('close', (code: number) => {
+      if (conn === undefined) return;
+      this.metrics.wsDisconnects.inc({ reason: String(code) });
+      void this.disconnect(conn);
     });
     socket.on('pong', () => {
       if (conn !== undefined) conn.alive = true;
@@ -146,6 +150,8 @@ export class RealtimeGateway implements OnModuleDestroy {
       let local = this.rooms.get(conn.roomId);
       if (local === undefined) this.rooms.set(conn.roomId, (local = new Set()));
       local.add(conn);
+      this.metrics.wsConnections.inc();
+      this.metrics.activeRooms.set(this.rooms.size);
 
       const first = await this.bus.presenceJoin(conn.roomId, conn.userId, conn.displayName);
       await this.sendSnapshot(conn);
@@ -180,6 +186,7 @@ export class RealtimeGateway implements OnModuleDestroy {
       this.reply(conn, decoded.id, decoded.error);
       return;
     }
+    this.metrics.wsMessages.inc({ type: decoded.message.t });
     try {
       await this.handle(conn, decoded.message, now);
     } catch (error) {
@@ -321,6 +328,8 @@ export class RealtimeGateway implements OnModuleDestroy {
     const local = this.rooms.get(conn.roomId);
     local?.delete(conn);
     if (local?.size === 0) this.rooms.delete(conn.roomId);
+    this.metrics.wsConnections.dec();
+    this.metrics.activeRooms.set(this.rooms.size);
     try {
       await this.sync.leave({ roomId: conn.roomId, userId: conn.userId });
       if (await this.bus.presenceLeave(conn.roomId, conn.userId)) {
