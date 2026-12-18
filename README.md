@@ -480,12 +480,12 @@ meet/
 ```mermaid
 flowchart LR
     DEV([git push main]) --> CI[GitHub Actions CI<br/>lint · typecheck · tests · coverage]
-    CI -->|green| VER[Vercel<br/>web app]
-    CI -->|green| REN[Render<br/>Docker build of the API]
-    REN --> MIG[Prisma migrations<br/>on Neon]
-    MIG --> LIVE[New version live<br/>after /ready passes]
-    LIVE --> SMOKE[Smoke tests]
-    SMOKE -->|fail| RB[Automatic rollback]
+    DEV --> VER[Vercel<br/>builds the web app]
+    DEV --> REN[Render<br/>Docker build of the API]
+    REN --> LIVE[New version live<br/>after /ready passes]
+    MIG[Prisma migrations<br/>on Neon] -.-> LIVE
+    CI -->|green| SMOKE[Deploy workflow<br/>smoke tests]
+    SMOKE -->|fail| RB[Rollback on Render]
 
     NIGHT([Nightly]) --> BK[pg_dump → R2<br/>30-day retention] --> RT[Restore test]
 ```
