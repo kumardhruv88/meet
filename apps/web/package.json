@@ -17,7 +17,7 @@
   "dependencies": {
     "@livekit/components-react": "^2.9.26",
     "@sentry/browser": "^11.27.0",
-    "@tanstack/react-virtual": "^3.15.1",
+    "@tanstack/react-virtual": "^3.15.4",
     "@watchalong/games": "workspace:*",
     "@watchalong/protocol": "workspace:*",
     "@watchalong/realtime-client": "workspace:*",
