@@ -547,8 +547,8 @@ importers:
         specifier: ^12.7.2
         version: 12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-fastify':
-        specifier: ^12.7.2
-        version: 12.7.2(@fastify/multipart@10.1.10)(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+        specifier: ^12.7.4
+        version: 12.7.4(@fastify/multipart@10.1.10)(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1593,8 +1593,8 @@ packages:
       '@nestjs/websockets':
         optional: true
 
-  '@nestjs/platform-fastify@12.7.2':
-    resolution: {integrity: sha512-XvepBstRlV2qZOjGBFQ8Plopbecgr4JreTu8dOoxGG/f/QOk/UlfF4ox4yevnFbpQPd9v1E0xU4nR02hZnLQnQ==}
+  '@nestjs/platform-fastify@12.7.4':
+    resolution: {integrity: sha512-9W1EACrCDxo/fCZkXSGH9qVcx3gV5Y2Q8K0HnZeKdUthc/u8aVhH+Tz4ZwhSTBXkEmnRG2g7T1n8Mp9wxa0dAQ==}
     peerDependencies:
       '@fastify/multipart': ^10.1.0
       '@fastify/static': ^10.1.10
@@ -7379,7 +7379,7 @@ snapshots:
       tslib: 2.9.1
       uid: 2.0.2
 
-  '@nestjs/platform-fastify@12.7.2(@fastify/multipart@10.1.10)(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)':
+  '@nestjs/platform-fastify@12.7.4(@fastify/multipart@10.1.10)(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.7.2(@nestjs/common@12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)':
     dependencies:
       '@fastify/cors': 11.4.3
       '@fastify/formbody': 9.0.2
