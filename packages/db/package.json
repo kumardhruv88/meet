@@ -39,10 +39,10 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
-    "fast-check": "^5.0.0",
+    "fast-check": "^5.0.1",
     "pglite-prisma-adapter": "^0.7.2",
     "prisma": "7.10.1"
   }

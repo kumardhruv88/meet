@@ -30,6 +30,6 @@
   },
   "devDependencies": {
     "@watchalong/sync-engine": "workspace:*",
-    "fast-check": "^5.0.0"
+    "fast-check": "^5.0.1"
   }
 }
